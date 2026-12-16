@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>藝觸即發｜主畫面</title>
-<link rel="stylesheet" href="assets/style.css?v=20261116d">
+<link rel="stylesheet" href="assets/style.css?v=20261216d">
 <style>
   body { overflow: hidden; height: 100vh; }
 
@@ -318,8 +318,27 @@
   @keyframes rvpop { 0% { transform: scale(.15) rotate(-10deg); opacity: 0; } 100% { transform: none; opacity: 1; } }
   @keyframes spin { to { transform: rotate(360deg); } }
   @keyframes pulse { 50% { transform: scale(1.06); } }
-  .cf { position: fixed; top: -30px; z-index: 8; width: 14px; height: 22px; border: 2px solid var(--ink); pointer-events: none; animation: fall linear forwards; }
+  .cf { position: fixed; top: -30px; z-index: 76; width: 14px; height: 22px; border: 2px solid var(--ink); pointer-events: none; animation: fall linear forwards; }
   @keyframes fall { to { transform: translateY(112vh) rotate(var(--r, 540deg)); } }
+
+  /* ---------- 打賞大橫幅 ---------- */
+  .tipbars { position: fixed; left: 0; right: 0; top: 5vh; z-index: 75; display: flex; flex-direction: column; align-items: center; gap: 12px; pointer-events: none; }
+  .tipbar { display: flex; align-items: center; gap: .3em; font-size: clamp(28px, 4vw, 76px); font-weight: 900; line-height: 1.2; background: var(--yellow); border: 5px solid var(--ink); border-radius: 99px; padding: .15em .55em .15em .25em; box-shadow: 0 9px 0 var(--ink); white-space: nowrap; max-width: 96vw; animation: rvpop .5s cubic-bezier(.2, 1.5, .4, 1) both; transition: opacity .35s, transform .35s; }
+  .tipbar.out { opacity: 0; transform: translateY(-40px); }
+  .tipbar .avatar { width: 1.35em; height: 1.35em; font-size: .85em; }
+  .tipbar em { font-style: normal; color: var(--red); } .tipbar b { color: #fff; -webkit-text-stroke: .14em var(--ink); paint-order: stroke fill; font-size: 1.25em; margin-left: .15em; }
+
+  /* ---------- 搖手機大決戰（結算頁面上的全螢幕） ---------- */
+  .overlay.showdown { z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 3vh; padding: 3vh 3vw; }
+  .sd-t { font-size: clamp(44px, 6vw, 116px); -webkit-text-stroke-width: 10px; text-shadow: 0 9px 0 var(--ink); }
+  .sd-sub { font-size: clamp(20px, 2.2vw, 40px); font-weight: 900; text-align: center; }
+  .sd-row { display: flex; gap: 2.4vw; justify-content: center; flex-wrap: wrap; }
+  .sd-p { width: clamp(200px, 24vw, 420px); padding: 2.2vh 1vw; text-align: center; font-weight: 900; animation: pop .45s ease both; }
+  .sd-p .avatar { width: 2.4em; height: 2.4em; font-size: clamp(34px, 3.6vw, 66px); width: 1.6em; height: 1.6em; }
+  .sd-p .nm { font-size: clamp(22px, 2.4vw, 44px); } .sd-p .c { font-size: clamp(20px, 2.1vw, 38px); } .sd-p .m { font-size: clamp(16px, 1.5vw, 28px); color: var(--muted); }
+  .sd-p .cash { font-size: clamp(26px, 3vw, 56px); color: var(--red); } .sd-p.win { background: var(--yellow); }
+  .showdown .live-wrap { flex: 1; width: 100%; max-width: 1500px; display: flex; gap: 1.6vw; font-size: clamp(18px, 2.3vw, 42px); }
+  #finBonus { display: flex; flex-direction: column; align-items: center; gap: 16px; }
 
   /* ---------- 大廳下方：遊戲說明 ---------- */
   .lobby { min-height: calc(100vh - 56px); }
@@ -483,14 +502,16 @@
 </div>
 
 <div class="overlay hidden" id="final"></div>
+<div class="overlay showdown hidden" id="showdown"></div>
+<div class="tipbars" id="tipbars"></div>
 <div class="toasts" id="toasts"></div>
 <div class="modal hidden" id="modal"></div>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="assets/game-data.js?v=20261116d"></script>
-<script src="assets/net.js?v=20261116d"></script>
-<script src="assets/broadcast.js?v=20261116d"></script>
+<script src="assets/game-data.js?v=20261216d"></script>
+<script src="assets/net.js?v=20261216d"></script>
+<script src="assets/broadcast.js?v=20261216d"></script>
 <script>
 const G = window.GAME;
 const N = G.tiles.length;
@@ -499,8 +520,8 @@ const $ = (id) => document.getElementById(id);
 const STOP = Symbol('stop');
 
 let S = null, net = null, netStatus = 'offline';
-let waiter = null, runId = 0, autoTimer = null, pendingSeq = 0, soundOn = true;
-const lastSeen = {};
+let waiter = null, runId = 0, autoTimer = null, pendingSeq = Date.now() % 1e9, soundOn = true;
+const lastSeen = {}, OFF_MS = 18000; // 超過這麼久沒聲音就算離線
 let photos = {};
 try { photos = JSON.parse(localStorage.getItem(LS_PHOTOS)) || {}; } catch (e) {}
 
@@ -534,7 +555,7 @@ function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e)
 function sync() {
   S.seq++;
   const now = Date.now();
-  for (const p of Object.values(S.players)) p.on = now - (lastSeen[p.pid] || 0) < 25000;
+  for (const p of Object.values(S.players)) p.on = now - (lastSeen[p.pid] || 0) < OFF_MS;
   save();
   const pub = Object.assign({}, S, { ver: window.APP_VER });
   delete pub.mcKey; delete pub.decks;
@@ -546,7 +567,7 @@ function sync() {
 
 /* ================= 連線 ================= */
 function connect() {
-  if (net) try { net.client.end(true); } catch (e) {}
+  if (net) try { net.close(); } catch (e) {}
   net = netConnect({
     room: S.room, broker: S.broker, role: 'host',
     onStatus: (s) => { netStatus = s; renderNet(); if (s === 'online') sync(); },
@@ -566,6 +587,7 @@ function onMsg(m) {
     case 'hello': sync(); break;
     case 'ping': if (p && !wasOn) sync(); break;
     case 'join': handleJoin(m); break;
+    case 'back': if (p) { toast(`${p.avatar} ${p.name} 回來了！`); sfx('join'); sync(); } break;
     case 'roll': if (S.phase === 'roll' && curPid() === m.pid) run(() => doRoll()); break;
     case 'choose': if (match && pd.by === 'player' && pd.pid === m.pid) resolvePending(m.v); break;
     case 'prog':
@@ -601,16 +623,17 @@ function onMsg(m) {
         const used = pd.res[m.pid] || 0;
         const add = Math.max(0, Math.min(20 - used, m.n | 0));
         for (let i = 0; i < Math.min(m.n | 0, 6); i++) setTimeout(spawnHeart, i * 90);
-        if (add) { pd.res[m.pid] = used + add; pd.total = (pd.total || 0) + add; addCoins(P(pd.pid), add, true, false); sync(); }
+        if (add) { pd.res[m.pid] = used + add; pd.total = (pd.total || 0) + add; addCoins(P(pd.pid), add, true, false); tipBanner(p, P(pd.pid), add); sync(); }
       }
       break;
     case 'tip2':
       if (match && (pd.kind === 'game' || pd.kind === 'realpk') && p && p.role === 'guest' && pd.players.includes(m.who) && P(m.who)) {
         pd.tips = pd.tips || {}; pd.tipSum = pd.tipSum || {};
+        for (let i = 0; i < Math.min(m.n | 0, 5); i++) setTimeout(spawnHeart, i * 90);
+        if (S.phase === 'ended') { tipBanner(p, P(m.who), 0); break; } // 大決戰只加油，不影響現金
         const k = m.pid + '>' + m.who, used = pd.tips[k] || 0;
         const add = Math.max(0, Math.min(G.tipChallenge - used, m.n | 0));
-        for (let i = 0; i < Math.min(m.n | 0, 5); i++) setTimeout(spawnHeart, i * 90);
-        if (add) { pd.tips[k] = used + add; pd.tipSum[m.who] = (pd.tipSum[m.who] || 0) + add; addCoins(P(m.who), add, true, false); sync(); }
+        if (add) { pd.tips[k] = used + add; pd.tipSum[m.who] = (pd.tipSum[m.who] || 0) + add; addCoins(P(m.who), add, true, false); tipBanner(p, P(m.who), add); sync(); }
       }
       break;
     case 'ready':
@@ -667,6 +690,7 @@ function handleJoin(m) {
     if (role !== 'guest') {
       S.order.push(p.pid);
       if (inGame() && role === 'staff' && S.phase !== 'ceremony') { const spare = S.gifts.find((g) => !g.holder); if (spare) spare.holder = p.pid; }
+      if (inGame() && S.phase !== 'ceremony') for (let i = 0; i < G.itemDrop.start; i++) giveItem(p); // 中途加入也有開局道具
     }
     toast(`${avatar} ${name} 加入了（${G.roles[role].name}）！`);
     sfx('join');
@@ -830,7 +854,8 @@ function finishCeremony() {
   boardPlayers().filter((p) => p.role === 'staff' && !giftOf(p.pid)).forEach((p) => { const g = left.shift(); if (g) g.holder = p.pid; });
   S.prophets = C.prophets || [];
   S.cer = null; S.pending = null; S.phase = 'turn'; S.turn = 0;
-  toast('禮物分好了，開始擲骰子！');
+  for (let i = 0; i < G.itemDrop.start; i++) boardPlayers().forEach((p) => giveItem(p));
+  toast(G.itemDrop.start ? '禮物分好了，每人再送一個神秘道具 🎒' : '禮物分好了，開始擲骰子！');
   return startTurn();
 }
 function skipCeremony() {
@@ -866,7 +891,7 @@ function nextTurn() {
   }
   return startTurn();
 }
-function forceNext() { if (S.phase === 'ceremony' || S.phase === 'bonus') return; cancelChain(); S.card = null; run(nextTurn); }
+function forceNext() { if (S.phase === 'ceremony') return; cancelChain(); S.card = null; run(nextTurn); }
 
 const d6 = () => 1 + Math.floor(Math.random() * 6);
 async function doRoll() {
@@ -957,6 +982,15 @@ function effText(e) {
   return '接受懲罰';
 }
 
+// 送道具：不指定就隨機。口袋滿了改給錢，回傳 false
+function giveItem(p, key) {
+  if (p.items.length >= G.maxItems) { addCoins(p, G.itemDrop.fullCoins, true); return false; }
+  const it = key || pickOne(Object.keys(G.items).filter((k) => !(p.role === 'probation' && k === 'lock')));
+  p.items.push(it);
+  sendPrivate(p.pid, { t: 'item', item: it });
+  return true;
+}
+const itemTxt = (p) => (giveItem(p) ? '獲得神秘道具 🎒' : `道具滿了，改拿 ${G.itemDrop.fullCoins} 幣`);
 async function rescue(p, card) {
   const opts = [{ v: 'accept', label: `認了（${effText(card.effect)}）` }];
   if (p.items.includes('shield')) opts.push({ v: 'shield', label: '🛡️ 用免死金牌' });
@@ -1031,11 +1065,11 @@ const better = (g, a, b) => { if (a == null) return false; if (b == null) return
 async function playSolo(p, game, variant, title) {
   const d = def(game);
   setLive(`${p.avatar} ${p.name} 挑戰 ${d.icon}${d.name}（${d.better === 'high' ? '≥' : '≤'} ${d.pass}${d.unit} 過關）`);
-  const res = await collect({ kind: 'game', mode: 'solo', game, variant, title, seed: 1 + Math.floor(Math.random() * 1e9), players: [p.pid] }, /^S/.test(game) ? 150000 : 80000);
+  const res = await collect({ kind: 'game', mode: 'solo', game, variant, title, seed: 1 + Math.floor(Math.random() * 1e9), players: [p.pid] }, /^(S|M9)/.test(game) ? 150000 : 80000);
   const s = res[p.pid];
   const ok = passes(game, s);
-  setStatus(`成績：${fmtScore(game, s)} → ${ok ? '過關！' : '沒過'}`);
-  await sleep(1800);
+  setStatus(`成績：${fmtScore(game, s)} → ${ok ? '過關！' : '沒過'}${ok && G.itemDrop.challenge ? `\n${p.name} ${itemTxt(p)}` : ''}`);
+  await sleep(ok ? 2400 : 1800);
   return ok;
 }
 
@@ -1069,7 +1103,7 @@ async function pkFlow(a, b, game) {
     }
     w = owner(v);
   } else {
-    const res = await collect({ kind: 'game', mode: 'pk', game, seed: 1 + Math.floor(Math.random() * 1e9), players: [fa.pid, fb.pid] }, /^S/.test(game) ? 150000 : 90000);
+    const res = await collect({ kind: 'game', mode: 'pk', game, seed: 1 + Math.floor(Math.random() * 1e9), players: [fa.pid, fb.pid] }, /^(S|M9)/.test(game) ? 150000 : 90000);
     const sa = res[fa.pid], sb = res[fb.pid];
     w = better(game, sa, sb) ? a : better(game, sb, sa) ? b : pickOne([a, b]);
     setStatus(`${fa.name} ${fmtScore(game, sa)}　vs　${fb.name} ${fmtScore(game, sb)}`);
@@ -1079,8 +1113,10 @@ async function pkFlow(a, b, game) {
   const wf = w === a ? fa : fb;
   let thanks = '';
   if (wf !== w) { thanks = `\n感謝 ${wf.name} 代打！`; if (wf.role !== 'guest') { addCoins(wf, 10, true); thanks += '（代打費 +10）'; } }
+  const l = w === a ? b : a;
+  if (G.itemDrop.pkLoser) thanks += `\n安慰獎：${l.name} ${itemTxt(l)}`;
   setStatus(`🏆 ${w.name} 贏了！${thanks}`); sfx('fanfare');
-  await sleep(thanks ? 2200 : 1500);
+  await sleep(thanks ? 2600 : 1500);
   return w;
 }
 
@@ -1303,9 +1339,7 @@ async function applyEff(eff, p, ctx) {
   }
   if (eff.taxPct) { addCoins(p, -Math.floor(p.coins * eff.taxPct / 100)); sync(); await sleep(1000); }
   if (eff.item) {
-    const it = G.items[eff.item];
-    if (p.items.length >= G.maxItems) setStatus('口袋滿了，這張只好丟掉');
-    else { p.items.push(eff.item); setStatus('🎒 收進口袋了（內容保密）'); sendPrivate(p.pid, { t: 'item', item: eff.item }); }
+    setStatus(giveItem(p, eff.item) ? '🎒 收進口袋了（內容保密）' : `口袋滿了，換成 ${G.itemDrop.fullCoins} 幣`); sync();
     sfx('coin'); await sleep(1300);
   }
   if (eff.extraRoll) { ctx.extra = true; setStatus('等一下可以再擲一次！'); await sleep(1000); }
@@ -1447,52 +1481,96 @@ function showBigFx() {
 
 /* ================= 結算 ================= */
 function endGame() {
-  if (S.phase === 'ceremony' || S.phase === 'bonus' || S.phase === 'privilege') return;
+  if (S.phase === 'ceremony' || S.phase === 'privilege' || S.phase === 'ended') return;
   cancelChain();
-  S.card = null; S.dice = null;
+  S.card = null; S.dice = null; S.priv = null; S.sd = null;
   S.phase = 'privilege'; S.msg = '首富特權時間！'; sync();
-  run(privilegeFlow); // 首富特權結束後才是搖手機大決戰
+  run(privilegeFlow); // 特權結束 → 結算頁面 → 在結算頁面開始搖手機大決戰
 }
-// 搖手機大決戰（壓軸）：首富特權結束後，藝途幣前 3 名搖手機 90 秒，把藝途幣換成現金
+// 搖手機大決戰（壓軸）：在結算頁面按按鈕開始。藝途幣前 3 名搖手機 90 秒，把藝途幣換成現金
 // 搖最多 ×2、中間 ×1、最後一名 0 元。藝途幣、名次、紅包都不變，現金另外發
-async function bonusFlow() {
-  const B = G.bonus;
-  const ps = boardPlayers().slice().sort((a, b) => b.coins - a.coins).slice(0, B.top);
-  if (ps.length < 2) return;
-  S.phase = 'bonus'; S.msg = ''; S.bonusResult = null;
-  const mults = ps.length >= B.mult.length ? B.mult : [B.mult[0], B.mult[B.mult.length - 1]];
-  const cash = (p, m) => Math.round(p.coins * m * B.rate);
-  showCard({ deck: 'pk', icon: '📱', title: '壓軸：搖手機大決戰！', text: `藝途幣前 ${ps.length} 名搖手機 ${B.secs} 秒，把藝途幣換成現金！搖最多的人領 ${mults[0]} 倍，${mults.length > 2 ? `第二名領 ${mults[1]} 倍，` : ''}最後一名 0 元` }, ps[0]);
-  S.phase = 'bonus';
-  setLive(`📱 ${ps.map((p) => `${p.avatar} ${p.name}（${p.coins} 幣）`).join('　vs　')}`);
-  sfx('fanfare');
-  await readWait(8000);
-  const res = await collect({ kind: 'game', mode: 'bonus', game: 'S2', seed: 1, secs: B.secs, players: ps.map((p) => p.pid) }, (B.secs + 45) * 1000);
-  const order = ps.slice().sort((a, b) => (res[b.pid] ?? -1) - (res[a.pid] ?? -1) || b.coins - a.coins);
-  setStatus(order.map((p, i) => `${['🥇', '🥈', '🥉'][i]} ${p.name} ${res[p.pid] ?? 0} 下 → ×${mults[i]}`).join('\n'));
-  await sleep(3000);
-  S.bonusResult = order.map((p, i) => ({ pid: p.pid, n: res[p.pid] ?? 0, mult: mults[i], coins: p.coins, cash: cash(p, mults[i]) }));
-  sfx('fanfare'); setTimeout(() => sfx('big'), 600);
-  setStatus(S.bonusResult.map((r, i) => `${['🥇', '🥈', '🥉'][i]} ${P(r.pid).name}：${r.coins} 幣 ×${r.mult} → 💵 現金 ${r.cash.toLocaleString()} 元`).join('\n'));
-  await sleep(6000);
-  S.card = null;
+const sdPlayers = () => (S.final ? S.final.ranking.map(P).filter(Boolean).slice(0, G.bonus.top) : []);
+const sdMults = (n) => (n >= G.bonus.mult.length ? G.bonus.mult : [G.bonus.mult[0], G.bonus.mult[G.bonus.mult.length - 1]]);
+function startShowdown() {
+  if (S.phase !== 'ended' || S.sd || sdPlayers().length < 2) return;
+  cancelChain();
+  run(showdownFlow);
 }
+async function showdownFlow() {
+  const B = G.bonus, ps = sdPlayers(), mults = sdMults(ps.length);
+  S.final.bonus = [];
+  S.sd = { step: 'intro' }; sync(); sfx('fanfare');
+  await sleep(5000);
+  S.sd = { step: 'live' };
+  const res = await collect({ kind: 'game', mode: 'bonus', game: 'S2', seed: 1, secs: B.secs, players: ps.map((p) => p.pid) }, (B.secs + 45) * 1000);
+  const n = (p) => res[p.pid] ?? (live[p.pid] && live[p.pid].n) ?? 0; // 提早結束或斷線：用最後轉播到的次數
+  const order = ps.slice().sort((a, b) => n(b) - n(a) || b.coins - a.coins);
+  const rows = order.map((p, i) => ({ pid: p.pid, n: n(p), mult: mults[i], coins: p.coins, cash: Math.round(p.coins * mults[i] * B.rate) }));
+  S.sd = { step: 'count', rows }; sync(); sfx('card');
+  await sleep(3500);
+  S.final.bonus = rows;
+  S.sd = { step: 'result', rows }; sync();
+  celebrate({ tier: 1 });
+}
+function renderShowdown() {
+  const el = $('showdown'), sd = S.phase === 'ended' ? S.sd : null;
+  el.classList.toggle('hidden', !sd);
+  if (!sd) { el.dataset.k = ''; el.innerHTML = ''; return; }
+  const key = sd.step + (S.pending ? S.pending.id : '');
+  if (el.dataset.k === key) return;
+  el.dataset.k = key;
+  const B = G.bonus, ps = sdPlayers(), mults = sdMults(ps.length), medal = ['🥇', '🥈', '🥉'];
+  const face = (p) => `${avatarHTML(p)}<div class="nm">${esc(p.name)}</div>`;
+  let h = '<h1 class="title-3d sd-t">📱 搖手機大決戰</h1>';
+  if (sd.step === 'intro') {
+    h += `<div class="sd-sub">搖 ${B.secs} 秒，把手上的藝途幣換成現金！</div>
+      <div class="sd-row">${ps.map((p) => `<div class="card sd-p">${face(p)}<div class="c">${p.coins} 幣</div></div>`).join('')}</div>
+      <div class="sd-sub">${mults.map((m, i) => `${medal[i]} ×${m}`).join('　')}</div>`;
+  } else if (sd.step === 'live') {
+    h += `<div class="live-wrap" id="sdLive"></div><button class="btn sm paper" id="sdStop">提早結束</button>`;
+  } else {
+    h += `<div class="sd-row">${sd.rows.map((r, i) => `<div class="card sd-p${sd.step === 'result' && !i ? ' win' : ''}" style="animation-delay:${i * 0.15}s">${face(P(r.pid))}<div class="c">${medal[i]} ${r.n} 下</div>${sd.step === 'result' ? `<div class="m">${r.coins} 幣 × ${r.mult}</div><div class="cash">💵 ${r.cash.toLocaleString()} 元</div>` : `<div class="cash">× ${r.mult}</div>`}</div>`).join('')}</div>
+      ${sd.step === 'result' ? '<button class="btn red" id="sdClose" style="font-size:24px;padding:12px 40px">回到結算頁面</button>' : '<div class="sd-sub">現金計算中…</div>'}`;
+  }
+  el.innerHTML = h;
+  if ($('sdStop')) $('sdStop').onclick = () => resolvePending();
+  if ($('sdClose')) $('sdClose').onclick = () => { S.sd = null; sync(); };
+  paintLive();
+}
+// 結算頁面上的大決戰區塊：還沒比 → 開始按鈕；比完 → 現金結果
+function renderFinBonus() {
+  const el = $('finBonus'); if (!el) return;
+  const rows = (S.final && S.final.bonus) || [], ps = sdPlayers();
+  if (ps.length < 2) { el.innerHTML = ''; return; }
+  el.innerHTML = rows.length
+    ? `<h3>📱 搖手機大決戰・現金獎</h3><div class="finrow">${rows.map((r, i) => { const p = P(r.pid); return p ? `<div class="card finbox"><div class="t">${['🥇', '🥈', '🥉'][i]} 搖了 ${r.n} 下・×${r.mult}</div><div class="w">${p.avatar} ${esc(p.name)}</div><div class="w" style="color:var(--red)">💵 ${r.cash.toLocaleString()} 元</div><div class="d">${r.coins} 藝途幣 × ${r.mult}</div></div>` : ''; }).join('')}</div>`
+    : `<h3>📱 壓軸：搖手機大決戰</h3><div class="sd-sub" style="font-size:20px">${ps.map((p) => `${p.avatar} ${esc(p.name)}（${p.coins} 幣）`).join('　vs　')}</div><button class="btn red" id="sdStart" style="font-size:28px;padding:14px 48px">開始大決戰！</button>`;
+  if ($('sdStart')) $('sdStart').onclick = startShowdown;
+}
+// 首富特權：第 1 名先選，選完（或決定不換）就定案，後面的人不能再動他的禮物
 async function privilegeFlow() {
   const ranked = boardPlayers().slice().sort((a, b) => b.coins - a.coins);
-  for (let i = 0; i < Math.min(G.privilegeTop, ranked.length); i++) {
-    const p = ranked[i];
+  const pv = S.priv = S.priv || { next: 0, done: [] };
+  for (; pv.next < Math.min(G.privilegeTop, ranked.length); pv.next++) {
+    const i = pv.next, p = ranked[i];
     if (p.role !== 'staff' || !giftOf(p.pid)) continue;
     S.turn = S.order.indexOf(p.pid);
-    showCard({ deck: 'gift', icon: '👑', title: `首富特權：第 ${i + 1} 名`, text: `${p.name} 可以免費搶一份還沒鎖定的禮物` }, p);
+    showCard({ deck: 'gift', icon: '👑', title: `首富特權：第 ${i + 1} 名`, text: `${p.name} 可以免費換一份禮物，選完就定案，後面的人搶不走！` }, p);
     S.phase = 'privilege'; sync();
-    await sleep(1600);
-    const cands = giftCands(p, { ignoreGuard: true });
-    if (!cands.length) { setStatus('沒有可以搶的禮物了'); await sleep(1400); continue; }
-    const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '首富特權：要換誰的禮物？', options: cands.map((x) => giftOpt(x)).concat([{ v: 'none', label: '我很滿意，不換' }]) }, 45000, 'none');
-    if (v === 'none') { setStatus(`${p.name} 對自己的禮物很滿意`); await sleep(1400); }
-    else await stealFrom(p, P(v), '首富特權');
+    await sleep(2600);
+    const blocked = [];
+    for (;;) {
+      const cands = giftCands(p, { ignoreGuard: true }).filter((x) => !pv.done.includes(x.t.pid) && !blocked.includes(x.t.pid));
+      if (!cands.length) { setStatus('沒有其他可以換的禮物了'); await sleep(1400); break; }
+      const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '首富特權：要換誰的禮物？', options: cands.map((x) => giftOpt(x)).concat([{ v: 'none', label: '我很滿意，不換' }]) }, 45000, 'none');
+      if (v === 'none') break;
+      if (await stealFrom(p, P(v), '首富特權')) break;
+      blocked.push(v); // 被防盜鎖擋下來：可以改選別人
+    }
+    pv.done.push(p.pid);
+    setStatus(`🔒 ${p.name} 的${giftText(giftOf(p.pid))}定案了！`); sfx('coin');
+    await sleep(1800);
   }
-  await bonusFlow();
   finalize();
 }
 function finalize() {
@@ -1506,7 +1584,7 @@ function finalize() {
     red,
     topHolder: g1 ? g1.holder : null,
     bettors: guests().filter((g) => g1 && g.bet && g.bet === g1.holder).map((g) => g.pid),
-    bonus: S.bonusResult || [],
+    bonus: [],
     prophets: (S.prophets || []).filter((x) => P(x)),
     awards: [
       { t: '小遊戲之王', pid: maxBy((p) => p.stats.wins), d: '小遊戲和 PK 贏最多次' },
@@ -1514,7 +1592,7 @@ function finalize() {
       { t: '最衰同事', pid: maxBy((p) => p.stats.bad), d: '踩到最多麻煩事' },
     ].filter((a) => a.pid),
   };
-  S.phase = 'ended'; S.card = null; S.pending = null;
+  S.phase = 'ended'; S.card = null; S.pending = null; S.sd = null;
   sync(); sfx('fanfare');
 }
 
@@ -1549,8 +1627,9 @@ function render() {
   $('lobby').classList.toggle('hidden', S.phase !== 'lobby');
   $('final').classList.toggle('hidden', S.phase !== 'ended');
   renderLobby(); renderNet();
-  if (S.phase === 'ended') renderFinal();
-  $('roundTxt').textContent = S.phase === 'privilege' ? '👑 首富特權' : S.phase === 'bonus' ? '📱 搖手機大決戰' : `第 ${S.round} / ${S.maxRounds} 輪${S.round === S.maxRounds && inGame() ? '・最後一輪！' : ''}`;
+  if (S.phase === 'ended') { renderFinal(); renderFinBonus(); }
+  renderShowdown();
+  $('roundTxt').textContent = S.phase === 'privilege' ? '👑 首富特權' : `第 ${S.round} / ${S.maxRounds} 輪${S.round === S.maxRounds && inGame() ? '・最後一輪！' : ''}`;
   const cp = P(curPid());
   $('turnBox').innerHTML = cp && inGame()
     ? `${avatarHTML(cp)}<div><div class="who">${esc(cp.name)}</div><div class="sub">的回合・${G.roles[cp.role].name}</div></div>`
@@ -1650,7 +1729,7 @@ function renderCard() {
 // 小遊戲轉播：手機回傳的進度只存在主畫面，不廣播給其他手機
 let live = {};
 function paintLive() {
-  const el = $('liveWrap'), pd = S.pending;
+  const el = S.sd ? $('sdLive') : $('liveWrap'), pd = S.pending;
   if (!el || !pd || pd.kind !== 'game') return;
   el.innerHTML = pd.players.map((x) => Broadcast.panel(P(x), pd.game, live[x])).join(pd.mode === 'pk' ? '<div class="vsx">VS</div>' : '');
 }
@@ -1725,6 +1804,22 @@ function fxNumber(p, n) {
   setTimeout(() => el.remove(), 1700);
 }
 function flashTile(i) { const t = $('tile' + i); t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash'); }
+// 「董事王 打賞 小美 +7」大橫幅：同一組人連續打賞會累加在同一條
+const tipBars = {};
+function tipBanner(from, to, n) {
+  const k = from.pid + '>' + to.pid;
+  let b = tipBars[k];
+  if (!b) {
+    b = tipBars[k] = { el: document.createElement('div'), n: 0 };
+    b.el.className = 'tipbar';
+    $('tipbars').appendChild(b.el);
+    sfx('coin');
+  }
+  b.n += n;
+  b.el.innerHTML = `${avatarHTML(from)}<span>${esc(from.name)}</span><em>${n ? '打賞' : '幫'}</em>${avatarHTML(to)}<span>${esc(to.name)}</span><b>${n ? '+' + b.n : '加油！'}</b>`;
+  clearTimeout(b.t);
+  b.t = setTimeout(() => { b.el.classList.add('out'); delete tipBars[k]; setTimeout(() => b.el.remove(), 400); }, 2600);
+}
 function spawnHeart() {
   const h = document.createElement('div');
   h.className = 'heart'; h.textContent = pickOne(['💸', '💰', '👏', '🎉', '❤️']);
@@ -2024,8 +2119,8 @@ function buildGuide() {
       <div class="gflow">
         <div class="card gstep"><div class="ic">🎁</div><div class="t">開場抽獎典禮</div><div class="d">全場搖手機搶順序<br>正式員工輪流挑禮物盒、當場搖開<br>試用期拆紅包</div></div>
         <div class="card gstep"><div class="ic">🎲</div><div class="t">擲骰走棋盤</div><div class="d">一共 <b id="guideRounds">${S ? S.maxRounds : G.defaultRounds}</b> 輪，輪到你就在手機擲骰<br>踩到格子才知道發生什麼事</div></div>
-        <div class="card gstep"><div class="ic">👑</div><div class="t">首富特權</div><div class="d">藝途幣前 ${G.privilegeTop} 名的正式員工<br>各可以免費換一份禮物</div></div>
-        <div class="card gstep"><div class="ic">📱</div><div class="t">搖手機大決戰</div><div class="d">藝途幣前 ${G.bonus.top} 名搖手機 ${G.bonus.secs} 秒<br>把藝途幣換成<b>現金</b><br>搖最多領 ${G.bonus.mult[0]} 倍，最後一名 0 元！</div></div>
+        <div class="card gstep"><div class="ic">👑</div><div class="t">首富特權</div><div class="d">藝途幣前 ${G.privilegeTop} 名的正式員工<br>依序免費換一份禮物，選完就定案</div></div>
+        <div class="card gstep"><div class="ic">📱</div><div class="t">結算＋搖手機大決戰</div><div class="d">藝途幣前 ${G.bonus.top} 名搖手機 ${G.bonus.secs} 秒<br>把藝途幣換成<b>現金</b><br>搖最多領 ${G.bonus.mult[0]} 倍，最後一名 0 元！</div></div>
         <div class="card gstep"><div class="ic">🎉</div><div class="t">全場拆禮物</div><div class="d">揭曉每個人最後抱回家的禮物<br>試用期領紅包、頒發各種獎</div></div>
       </div></div>
 
@@ -2037,7 +2132,7 @@ function buildGuide() {
             ${li('📈', `每被搶一次<b>漲價 ${Math.round(G.stealRise * 100)}%</b>，越早搶越便宜`)}
             ${li('🛡️', '剛搶到的禮物，到你<b>下次擲骰前</b>不會被搶走')}
             ${li('⚔️', 'PK 時可以<b>賭禮物</b>，贏了直接換')}
-            ${li('👑', `最後藝途幣前 ${G.privilegeTop} 名有<b>首富特權</b>，再免費換一次`)}</ul></div>
+            ${li('👑', `最後藝途幣前 ${G.privilegeTop} 名有<b>首富特權</b>，再免費換一次（第 1 名先選，選完定案）`)}</ul></div>
         <div class="card grole"><div class="top bg-sun"><span class="ic">🧧</span><div><div class="n">試用期</div><div class="g">目標：名次越前面，紅包越大</div></div></div>
           <ul>${li('🏆', `沒有禮物，拿<b>現金紅包</b>，金額看最後名次：<table class="gtbl">${rpRows}</table>`)}
             ${li('🤝', `踩到 🎁 格當<b>禮物仲介</b>：免費讓兩個人互換禮物，自己抽 ${G.brokerFee} 幣`)}
@@ -2092,6 +2187,7 @@ function buildGuide() {
       </div></div>
 
     <div><h3><span class="no">6</span>道具（每人最多 ${G.maxItems} 個）</h3>
+      <div style="font-weight:700;margin:-6px 0 12px">開局每人送 ${G.itemDrop.start} 個・挑戰小遊戲過關送 1 個・PK 輸了也有 1 個安慰獎・機會卡、命運卡也抽得到</div>
       <div class="gitems">
         <div class="gitem"><div class="ic">🛡️</div><div class="t">免死金牌</div><div class="d">遇到壞事時抵銷一次</div></div>
         <div class="gitem"><div class="ic">🔒</div><div class="t">防盜鎖</div><div class="d">有人來搶你的禮物，自動擋下</div></div>
@@ -2124,7 +2220,7 @@ function renderFinal() {
       <div class="b">${photos[g.id] ? `<img src="${photos[g.id]}">` : '<div style="font-size:48px">🎉</div>'}<div class="gn">${esc(g.name)}</div><div class="who">${tierName(g)}・${h.avatar} ${esc(h.name)}</div></div>
     </div></div>`; }).join('')}</div>
     <button class="btn sm paper" id="openAll">全部翻開</button>
-    ${f.bonus && f.bonus.length ? `<h3>📱 搖手機大決戰・現金獎</h3><div class="finrow">${f.bonus.map((r, i) => { const p = P(r.pid); return p ? `<div class="card finbox"><div class="t">${['🥇', '🥈', '🥉'][i]} 搖了 ${r.n} 下・×${r.mult}</div><div class="w">${p.avatar} ${esc(p.name)}</div><div class="w" style="color:var(--red)">💵 ${r.cash.toLocaleString()} 元</div><div class="d">${r.coins} 藝途幣 × ${r.mult}</div></div>` : ''; }).join('')}</div>` : ''}
+    <div id="finBonus"></div>
     ${red.length ? `<h3>🧧 紅包</h3><div class="finrow">${red.map(([pid, amt]) => { const p = P(pid); return `<div class="card finbox"><div class="t">第 ${f.ranking.indexOf(pid) + 1} 名</div><div class="w">${p.avatar} ${esc(p.name)}</div><div class="w" style="color:var(--red)">${amt} 元</div></div>`; }).join('')}</div>` : ''}
     <div class="finrow">
       ${guests().length ? `<div class="card finbox"><div class="t">🏛️ 最強董事</div><div class="w">${bettors.length ? bettors.map((b) => b.avatar + ' ' + esc(b.name)).join('、') : '沒有人押中'}</div><div class="d">押中頭獎得主：${f.topHolder && P(f.topHolder) ? esc(P(f.topHolder).name) : '-'}</div></div>` : ''}
@@ -2137,7 +2233,7 @@ function renderFinal() {
   </div>`;
   $('final').querySelectorAll('.gcard').forEach((c) => c.onclick = () => { c.classList.toggle('open'); sfx('coin'); });
   $('openAll').onclick = () => $('final').querySelectorAll('.gcard').forEach((c, i) => setTimeout(() => c.classList.add('open'), i * 400));
-  $('againBtn').onclick = () => { S.phase = 'lobby'; S.final = null; $('final').dataset.seq = ''; sync(); };
+  $('againBtn').onclick = () => { cancelChain(); S.sd = null; S.priv = null; S.phase = 'lobby'; S.final = null; $('final').dataset.seq = ''; sync(); };
   $('newBtn').onclick = () => { $('final').dataset.seq = ''; newRoom(); };
 }
 
@@ -2189,16 +2285,17 @@ function init() {
   let saved = null;
   try { saved = JSON.parse(localStorage.getItem(LS)); } catch (e) {}
   S = newState(makeCode(5), 0);
-  if (saved && saved.room && saved.phase !== 'ended' && Object.keys(saved.players || {}).length) {
+  if (saved && saved.room && Object.keys(saved.players || {}).length) {
     const inProg = saved.phase !== 'lobby';
     const box = $('resumeBox');
     box.classList.remove('hidden');
-    box.innerHTML = `<span>偵測到上一局（房號 ${saved.room}，${Object.keys(saved.players).length} 人${inProg ? `，第 ${saved.round} 輪` : ''}）</span><button class="btn sm red" id="resumeBtn">繼續上一局</button>`;
+    box.innerHTML = `<span>偵測到上一局（房號 ${saved.room}，${Object.keys(saved.players).length} 人${saved.phase === 'ended' ? '，已經到結算' : inProg ? `，第 ${saved.round} 輪` : ''}）</span><button class="btn sm red" id="resumeBtn">繼續上一局</button>`;
     $('resumeBtn').onclick = () => {
       box.classList.add('hidden');
-      S = saved; S.pending = null; qrKey = '';
+      S = saved; S.pending = null; S.sd = null; qrKey = '';
       connect();
-      if (saved.phase === 'privilege') run(privilegeFlow);
+      if (saved.phase === 'ended') toast('已回到結算頁面');
+      else if (saved.phase === 'privilege') run(privilegeFlow);
       else if (saved.phase === 'ceremony') { run(finishCeremony); toast('典禮中斷了，剩下的禮物隨機分配'); }
       else if (inProg) { run(startTurn); toast('已恢復上一局，從目前這位玩家重新擲骰'); }
       sync();
@@ -2217,22 +2314,22 @@ function init() {
   $('toHelp').onclick = () => $('guide').scrollIntoView({ behavior: 'smooth' });
   $('toTop').onclick = () => $('lobby').scrollTo({ top: 0, behavior: 'smooth' });
   $('cRoll').onclick = () => { if (S.phase === 'roll') run(() => doRoll()); };
-  $('cNext').onclick = () => { if (inGame() && S.phase !== 'privilege' && S.phase !== 'bonus') forceNext(); };
+  $('cNext').onclick = () => { if (inGame() && S.phase !== 'privilege') forceNext(); };
   $('cSound').onclick = () => { soundOn = !soundOn; $('cSound').textContent = '音效：' + (soundOn ? '開' : '關'); };
   $('cerSkip').onclick = () => { if (confirm('跳過典禮？還沒拆的禮物會直接隨機分配。')) skipCeremony(); };
-  $('cEnd').onclick = () => { if (inGame() && S.phase !== 'privilege' && S.phase !== 'bonus' && confirm('確定要結束遊戲，進入首富特權和結算嗎？')) endGame(); };
+  $('cEnd').onclick = () => { if (inGame() && S.phase !== 'privilege' && confirm('確定要結束遊戲，進入首富特權和結算嗎？')) endGame(); };
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
     if (e.code === 'Space' && S.phase === 'roll') { e.preventDefault(); run(() => doRoll()); }
     if (e.code === 'Space' && S.phase === 'ceremony') { e.preventDefault(); goShake(); }
     if (e.key === 'Enter' && skipFn) { e.preventDefault(); skipFn(); }
-    if ((e.key === 'n' || e.key === 'N') && inGame() && S.phase !== 'privilege' && S.phase !== 'bonus') forceNext();
+    if ((e.key === 'n' || e.key === 'N') && inGame() && S.phase !== 'privilege') forceNext();
   });
   window.addEventListener('resize', renderTokens);
   setInterval(tickCeremony, 120);
   setInterval(() => {
     const now = Date.now();
-    const changed = Object.values(S.players).some((p) => p.on !== (now - (lastSeen[p.pid] || 0) < 25000));
+    const changed = Object.values(S.players).some((p) => p.on !== (now - (lastSeen[p.pid] || 0) < OFF_MS));
     if (changed) sync();
     $('timer').textContent = S.phase === 'roll' ? `${Math.max(0, Math.ceil((S.rollDeadline - now) / 1000))} 秒後自動擲骰` : '';
     tickTimers();

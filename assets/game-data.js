@@ -1,4 +1,4 @@
-window.APP_VER = '20261116d'; // 每次更新程式都改這個版本號，手機會自動要求重新整理
+window.APP_VER = '20261216d'; // 每次更新程式都改這個版本號，手機會自動要求重新整理
 
 /* =========================================================
    藝觸即發 — 遊戲內容設定檔
@@ -38,6 +38,13 @@ window.GAME = {
   startCoins: 200,
   salary: 50,
   maxItems: 3,
+  // 道具怎麼拿（除了卡片以外）
+  itemDrop: {
+    start: 1,          // 開局每人送幾個
+    challenge: true,   // 挑戰小遊戲過關就送一個
+    pkLoser: true,     // PK 輸的人拿一個安慰獎
+    fullCoins: 15,     // 口袋滿了改拿多少幣
+  },
   defaultRounds: 5,
 
   /* ---------- 禮物 ---------- */
@@ -236,7 +243,7 @@ window.GAME = {
     M6: { name: '反應力', icon: '⚡', desc: 'DAINY 出現的瞬間按下去，老闆出現不能按，共 3 次', better: 'low', pass: 0.42, unit: ' 秒' },
     M7: { name: '精準計時', icon: '⏱️', desc: '憑感覺在剛好 5.00 秒時按停', better: 'low', pass: 1, unit: ' 秒誤差' },
     M8: { name: '對齊', icon: '📐', desc: '5 秒內把方塊拖到框框的正中間', better: 'low', pass: 3, unit: '% 誤差' },
-    M9: { name: '記憶', icon: '🧠', desc: '作品只閃一下，記住位置再點出來，一關比一關多，點錯就結束', better: 'high', pass: 3, unit: ' 關' },
+    M9: { name: '記憶', icon: '🧠', desc: '記住每件作品在哪一格，再照題目點出來（每題 5 秒），點錯就結束', better: 'high', pass: 2, unit: ' 關' },
     M10: { name: '人流估算', icon: '👥', desc: '畫面出現一群人 4 秒，從 4 個數字選出正確人數', better: 'low', pass: 15, unit: '% 誤差' },
     S1: { name: '金雞獨立', icon: '🦩', desc: '手機握在胸前單腳站，手機晃太大就出局，最多 60 秒', better: 'high', pass: 30, unit: ' 秒', body: true },
     S2: { name: '搖手機耐力賽', icon: '📱', desc: '60 秒用力搖手機，搖越多下越好', better: 'high', pass: 350, unit: ' 下', body: true },

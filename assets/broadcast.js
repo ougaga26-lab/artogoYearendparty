@@ -27,7 +27,12 @@
   .bc-area .t { position: absolute; border: 3px dashed var(--red); border-radius: 4px; }
   .bc-area .b { position: absolute; background: var(--navy); border: 2px solid var(--ink); border-radius: 4px; transition: left .18s linear, top .18s linear; }
   .bc-dots { display: flex; gap: .35em; } .bc-dots i { width: 1.2em; height: 1.2em; border-radius: 50%; border: 2px solid var(--ink); background: #fff; } .bc-dots i.on { background: var(--yellow); }
-  .bc-mem { display: grid; gap: .25em; width: 9em; } .bc-mem i { aspect-ratio: 1; border: 2px solid var(--ink); border-radius: .3em; display: block; }
+  .bc-mem { display: grid; gap: .25em; } .bc-mem i { aspect-ratio: 1; border: 2px solid var(--ink); border-radius: .3em; display: grid; place-items: center; font-style: normal; font-size: 1.5em; line-height: 1; overflow: hidden; min-width: 0; min-height: 0; }
+  .bc-doc { width: 100%; text-align: left; font-size: .82em; font-weight: 700; line-height: 1.42; background: var(--paper); border: 2px solid var(--ink); border-radius: 10px; padding: .4em .6em; }
+  .bc-doc .ok { color: var(--green); font-weight: 900; } .bc-doc .cur { background: var(--yellow); border-radius: 3px; } .bc .todo { color: #9aa3b2; }
+  .bc-typed { width: 100%; text-align: left; font-size: .95em; font-weight: 900; border: 2px dashed var(--ink); border-radius: 10px; padding: .25em .6em; white-space: nowrap; overflow: hidden; display: flex; justify-content: flex-end; align-items: center; } .bc-typed i { display: inline-block; width: 2px; height: 1em; background: var(--red); vertical-align: -.15em; margin-left: 2px; }
+  .bc-crowd { position: relative; width: min(100%, 15em); aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 12px; background: var(--paper); overflow: hidden; } .bc-crowd span { position: absolute; transform: translate(-50%, -50%); font-size: 1em; line-height: 1; }
+  .bc-opts { display: grid; grid-template-columns: 1fr 1fr; gap: .4em; width: min(100%, 11em); } .bc-opts b { border: 3px solid var(--ink); border-radius: 12px; background: #fff; font-size: 2em; line-height: 1.5; } .bc-opts .pick { background: #f6a596; } .bc-opts .ok { background: var(--mint); }
   .bc.win { box-shadow: 0 0 0 5px var(--yellow); }
   .bc-pulse { animation: bcp 1s ease-in-out infinite; } @keyframes bcp { 50% { opacity: .35; } }
   `;
@@ -50,8 +55,12 @@
         <div class="bc-meter"><i style="width:${d.sim}%"></i></div><div class="bc-big">${d.sim}%</div><div class="bc-sub">相似度</div>`;
       case 'M2': return `<div class="bc-big">${esc(d.q)} = <span style="color:var(--red)">${esc(d.input) || '?'}</span></div><div class="bc-mid">答對 ${d.score} 題</div>`;
       case 'M3': return `<div class="bc-big">第 ${d.round} / 3 關</div><div class="bc-dots">${[1, 2, 3].map((i) => `<i class="${i < d.round ? 'on' : ''}"></i>`).join('')}</div><div class="bc-mid">點錯 ${d.wrong || 0} 次</div><div class="bc-sub">找出唯一不一樣的那個字</div>`;
-      case 'M4': return `<div class="bc-huge">${d.good || 0}<span style="font-size:.35em"> 字</span></div><div class="bc-meter"><i style="width:${Math.min(100, (d.good || 0) / (d.total || 200) * 100)}%"></i></div>
-        <div class="bc-mid">❌ 打錯 ${d.bad || 0}</div><div class="bc-sub">…${esc(d.tail || '')}</div>`;
+      case 'M4': {
+        const doc = [...((G.typingTexts || [])[d.ti] || '')], at = d.at || 0;
+        return `<div class="bc-mid">✅ ${d.good || 0} 字　❌ ${d.bad || 0}</div>
+          <div class="bc-typed"><span style="margin-right:auto">${d.tail ? esc(d.tail) : '⌨️ 還沒開始打…'}</span><i></i></div>
+          <div class="bc-doc"><span class="ok">${esc(doc.slice(0, at).join(''))}</span>${at < doc.length ? `<span class="cur">${esc(doc[at])}</span>` : ''}<span class="todo">${esc(doc.slice(at + 1).join(''))}</span></div>`;
+      }
       case 'M5': return `<div class="bc-huge">${d.n || 0}</div><div class="bc-meter"><i style="width:${Math.min(100, (d.n || 0) / 90 * 100)}%;background:var(--red)"></i></div><div class="bc-sub">10 秒狂點</div>`;
       case 'M6': return `<div class="bc-lamp" style="background:${d.light === 'green' ? 'var(--green)' : d.light === 'decoy' ? 'var(--yellow)' : d.light === 'red' ? 'var(--red)' : '#ddd'}"></div>${d.light === 'decoy' ? '<div class="bc-mid">👔 假動作！</div>' : ''}
         <div class="bc-mid">第 ${d.trial} / 3 次</div><div class="bc-sub">${(d.times || []).map((t) => t >= 1.2 ? '失誤' : t.toFixed(3) + 's').join('　') || '等變綠…'}</div>`;
@@ -66,14 +75,19 @@
       }
       case 'M9': {
         if (!d.cols) return `<div class="bc-big">🧠 準備中</div>`;
-        const show = d.mem === 'show', hits = d.hits || [];
-        const cell = (i) => { const c = (d.cells || []).includes(i); const bg = show ? (c ? 'var(--yellow)' : '#fff') : hits.includes(i) ? 'var(--green)' : d.miss === i ? 'var(--red)' : '#fff'; return `<i style="background:${bg}"></i>`; };
-        return `<div class="bc-mid">第 ${d.level} 關・${show ? '👀 記住！' : `找到 ${d.found || 0} / ${d.n}`}</div>
-          <div class="bc-mem" style="grid-template-columns:repeat(${d.cols},1fr)">${Array.from({ length: d.cols * d.rows }, (_, i) => cell(i)).join('')}</div>`;
+        const show = d.mem === 'show', hits = d.hits || [], cells = d.cells || [], arts = d.arts || [];
+        const cell = (i) => {
+          const x = cells.indexOf(i), hit = hits.includes(i), open = x >= 0 && (show || hit || d.over);
+          return `<i style="background:${d.miss === i ? '#f6a596' : hit ? 'var(--mint)' : show && x >= 0 ? 'var(--sun)' : '#fff'}">${open ? arts[x] : ''}</i>`;
+        };
+        return `<div class="bc-mid">第 ${d.level} 關・${show ? '👀 快記住！' : d.over ? '😵 答錯了！' : d.ask ? `<span style="font-size:1.7em;vertical-align:-.15em">${d.ask}</span> 在哪一格？（${d.found || 0}/${d.n}）` : '🎉 過關！'}</div>
+          <div class="bc-mem" style="grid-template-columns:repeat(${d.cols},1fr);width:min(100%,${(d.cols * Math.min(3.4, 12.5 / d.rows)).toFixed(1)}em)">${Array.from({ length: d.cols * d.rows }, (_, i) => cell(i)).join('')}</div>`;
       }
-      case 'M10':
-        if (d.crowd === 'show') return `<div class="bc-big bc-pulse">👥 觀察人潮中…</div>`;
-        return `<div class="bc-sub">猜有幾個人？${d.opts ? '（' + d.opts.join('／') + '）' : ''}</div><div class="bc-huge">${esc(d.guess) || '?'}</div>`;
+      case 'M10': {
+        if (d.crowd === 'show') return `<div class="bc-mid">👀 有幾個人？</div>${crowdPic(d)}`;
+        return `<div class="bc-mid">${d.crowd === 'answer' ? `正確答案：${d.answer} 人` : '剛剛有幾個人？'}</div>
+          <div class="bc-opts">${(d.opts || []).map((v) => `<b class="${d.crowd === 'answer' && v === d.answer ? 'ok' : String(v) === String(d.guess) ? 'pick' : ''}">${v}</b>`).join('')}</div>`;
+      }
       case 'S1': {
         if (d.sensor === 'wait') return `<div class="bc-big bc-pulse">🦩 準備中…</div>`;
         if (d.sensor === 'count' && !d.s1) return `<div class="bc-huge">${d.count}</div>`;
@@ -85,12 +99,13 @@
       case 'S2':
         if (d.sensor === 'wait') return `<div class="bc-big bc-pulse">📱 準備中…</div>`;
         if (d.sensor === 'count' && d.n == null) return `<div class="bc-huge">${d.count}</div>`;
-        return `<div class="bc-huge">${d.n || 0}</div><div class="bc-meter"><i style="width:${Math.min(100, (d.n || 0) / 300 * 100)}%;background:var(--red)"></i></div><div class="bc-mid">${d.last10 ? '🔥 最後 10 秒！' : '搖！搖！搖！'}</div>`;
+        return `<div class="bc-huge">${d.n || 0}</div><div class="bc-meter"><i style="width:${Math.min(100, (d.n || 0) / 600 * 100)}%;background:var(--red)"></i></div><div class="bc-mid">${d.last10 ? '🔥 最後 10 秒！' : '搖！搖！搖！'}</div>`;
     }
     return '';
   }
+  const crowdPic = (d) => `<div class="bc-crowd">${(d.pts || []).map(([x, y]) => `<span style="left:${x}%;top:${y}%">🙂</span>`).join('')}</div>`;
   function extraDone(game, d) {
-    if (game === 'M10' && d.answer) return `<div class="bc-sub">正確答案 ${d.answer} 人・猜 ${esc(d.guess)}</div>`;
+    if (game === 'M10' && d.answer) return `<div class="bc-sub">正確答案 ${d.answer} 人・猜 ${esc(d.guess) || '沒選'}</div>${crowdPic(d)}`;
     if (game === 'M7' && d.elapsed != null) return `<div class="bc-sub">按在 ${d.elapsed.toFixed(2)} 秒</div>`;
     if (game === 'M1' && d.target) return `<div class="bc-sw"><div style="background:${hsl(d.target)}">目標</div><div style="background:${hsl(d.cur)}">成品</div></div>`;
     return '';

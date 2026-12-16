@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f9c9b5">
 <title>藝觸即發｜手機控制器</title>
-<link rel="stylesheet" href="assets/style.css?v=20261116d">
+<link rel="stylesheet" href="assets/style.css?v=20261216d">
 <style>
   body { min-height: 100svh; padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
   header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -114,10 +114,10 @@
 <div class="cerov hidden" id="cerov"></div>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="assets/game-data.js?v=20261116d"></script>
-<script src="assets/net.js?v=20261116d"></script>
-<script src="assets/games.js?v=20261116d"></script>
-<script src="assets/shake.js?v=20261116d"></script>
+<script src="assets/game-data.js?v=20261216d"></script>
+<script src="assets/net.js?v=20261216d"></script>
+<script src="assets/games.js?v=20261216d"></script>
+<script src="assets/shake.js?v=20261216d"></script>
 <script>
 const G = window.GAME;
 const $ = (id) => document.getElementById(id);
@@ -139,7 +139,8 @@ let S = null, net = null, joinSent = false, editingNow = false;
 let form = { name: (lastProfile && lastProfile.name) || '', role: (lastProfile && lastProfile.role) || 'staff', avatar: (lastProfile && lastProfile.avatar) || null };
 let lastVib = '';
 const launched = {}, answered = {};
-let tipTaps = 0, tip2 = {};
+let gameId = null; // 手機上正在玩的小遊戲
+let tipTaps = 0, tip2 = {}, lastState = 0;
 
 if (!ROOM) {
   app.innerHTML = '<div class="card center"><h2>找不到房間</h2><p style="font-weight:700">請用手機相機掃主畫面上的 QR Code 進來喔！</p></div>';
@@ -155,7 +156,7 @@ if (!ROOM) {
       if (!m) return;
       if (m.to) { if (m.to === PID) onPrivate(m); return; }
       if (m.t === 'state') {
-        S = m.s;
+        S = m.s; lastState = Date.now();
         checkVersion();
         if (!MC && profile && !S.players[PID] && !joinSent) { joinSent = true; send(Object.assign({ t: 'join' }, profile)); setTimeout(() => joinSent = false, 3000); }
         render();
@@ -164,7 +165,7 @@ if (!ROOM) {
   });
   setInterval(() => send({ t: 'ping' }), 8000);
   setInterval(() => { if (tipTaps && S && S.pending && S.pending.kind === 'tip') { send({ t: 'tip', id: S.pending.id, n: tipTaps }); } tipTaps = 0; }, 450);
-  setInterval(() => { if (S && S.pending) for (const [to, n] of Object.entries(tip2)) if (n) send({ t: 'tip2', id: S.pending.id, who: to, n }); tip2 = {}; }, 450);
+  setInterval(() => { if (S && S.pending) for (const [to, n] of Object.entries(tip2)) if (n && S.pending.players) send({ t: 'tip2', id: S.pending.id, who: to, n }); tip2 = {}; }, 450);
 }
 // 主畫面和手機的版本不一樣（手機抓到舊的快取）→ 請玩家重新整理
 function checkVersion() {
@@ -191,7 +192,15 @@ const inGame = () => !['lobby', 'ended'].includes(S.phase);
 
 let wake = null;
 async function keepAwake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => wake = null); } } catch (e) {} }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { keepAwake(); send({ t: 'hello' }); } });
+// 回到畫面（解鎖、切回來）：馬上要最新狀態；4 秒內沒回應就整條重連
+function comeBack() {
+  if (!net || document.visibilityState !== 'visible') return;
+  keepAwake(); net.wake(); send({ t: 'hello' });
+  const t0 = Date.now();
+  setTimeout(() => { if (lastState < t0 && document.visibilityState === 'visible') net.restart(); }, 4000);
+}
+document.addEventListener('visibilitychange', comeBack);
+window.addEventListener('pageshow', (e) => { if (e.persisted) comeBack(); });
 document.addEventListener('click', keepAwake, { once: true });
 
 function onPrivate(m) {
@@ -257,14 +266,20 @@ function render() {
 
 function handleLaunches(me) {
   const pd = S.pending;
+  // 大螢幕已經結束這一段（提早結束、逾時、跳下一位）→ 手機也馬上收掉
+  if (gameId && (!pd || pd.id !== gameId)) { gameId = null; MiniGames.abort(); }
   if (!pd || launched[pd.id]) return;
   if (pd.kind === 'game' && pd.players.includes(PID)) {
     launched[pd.id] = true;
-    MiniGames.play(pd.game, { seed: pd.seed, variant: pd.variant, title: pd.title, goal: pd.mode === 'solo' && /^S/.test(pd.game) ? G.games[pd.game].pass : null, secs: pd.secs, onProgress: (d) => send({ t: 'prog', id: pd.id, d }, { qos: 0 }) }).then((score) => send({ t: 'gameResult', id: pd.id, score }));
+    if (pd.res && PID in pd.res) return; // 重新整理前就玩完了
+    gameId = pd.id;
+    MiniGames.play(pd.game, { seed: pd.seed, variant: pd.variant, title: pd.title, goal: pd.mode === 'solo' && /^S/.test(pd.game) ? G.games[pd.game].pass : null, secs: pd.secs, onProgress: (d) => send({ t: 'prog', id: pd.id, d }, { qos: 0 }) }).then((score) => { gameId = null; send({ t: 'gameResult', id: pd.id, score }); });
   }
   if (pd.kind === 'rush' && pd.players.includes(PID)) {
     launched[pd.id] = true;
-    MiniGames.rush(pd.label, pd.seed + PID.length).then((ms) => send({ t: 'rushResult', id: pd.id, ms }));
+    if (pd.res && PID in pd.res) return;
+    gameId = pd.id;
+    MiniGames.rush(pd.label, pd.seed + PID.length).then((ms) => { gameId = null; send({ t: 'rushResult', id: pd.id, ms }); });
   }
 }
 
@@ -310,7 +325,10 @@ function actionHTML(me) {
     const rk = S.final ? S.final.ranking.indexOf(PID) + 1 : 0;
     const red = S.final && S.final.red[PID];
     const g = giftOf(PID);
-    return `<div class="small">最終名次</div><div class="rank">#${rk || '-'}</div>
+    const cash = S.final && (S.final.bonus || []).find((r) => r.pid === PID);
+    const top = S.final && S.final.ranking.slice(0, G.bonus.top).includes(PID) && S.final.ranking.length > 1;
+    const sdMsg = cash ? `<div class="big">📱 大決戰現金 💵 ${cash.cash.toLocaleString()} 元</div>` : top ? '<div class="big">📱 你進了搖手機大決戰！<br>手機拿好，等大螢幕開始</div>' : '';
+    return `${sdMsg}<div class="small">最終名次</div><div class="rank">#${rk || '-'}</div>
       ${red ? `<div class="big">🧧 紅包 ${red} 元</div>` : g ? `<div class="big">🎁 你帶回家的是<br>${tierName(g)}</div>` : ''}<div class="small">禮物內容請看大螢幕揭曉！</div>`;
   }
   if (pd) {
@@ -326,7 +344,6 @@ function actionHTML(me) {
     return `<div class="big">輪到你了！</div><button class="dicebtn" id="rollBtn"><span><span class="ic">🎲</span>擲骰子</span></button><div class="small">也可以搖一搖手機擲骰</div>`;
   }
   if (S.phase === 'privilege') return `${cardMini()}<div class="small">👑 首富特權進行中，請看大螢幕</div>`;
-  if (S.phase === 'bonus') return `${cardMini()}<div class="small">📱 搖手機大決戰進行中，請看大螢幕</div>`;
   if (S.read && curPid() === PID) return `${cardMini() || `<div class="small">${esc(S.msg || '')}</div>`}<button class="btn wide" id="skipBtn" style="margin-top:12px;font-size:20px">看完了，繼續 👍</button><div class="small">大家都看完再按喔</div>`;
   return `<div class="turnwho">${cp ? av(cp) : ''}<div class="big">${cp ? esc(cp.name) : ''} 的回合</div></div>${cardMini() || `<div class="small">${esc(S.msg || '請看大螢幕')}</div>`}`;
 }
@@ -492,7 +509,9 @@ function renderGuest(me) {
   const cp = P(curPid());
   let act = '';
   if (S.phase === 'lobby') act = `<div class="big">歡迎加入董事會！🏛️</div><div class="small">你不用走棋盤，但握有大權：<br>幫人翻命運牌、打賞表演、投票表決，<br>還能押寶誰最後抱走頭獎。</div><button class="btn paper sm" id="editBtn">修改名字／身分</button>`;
-  else if (S.phase === 'ended') {
+  else if (S.phase === 'ended' && pd && pd.kind === 'game') {
+    act = `<div class="big">📣 幫選手加油！</div><div class="tipgrid">${pd.players.map((x) => P(x) ? `<button class="bigbtn" data-tip2="${x}"><span><span class="ic">${P(x).avatar}</span>${esc(P(x).name)}</span></button>` : '').join('')}</div><div class="small">狂按加油（不影響現金）</div>`;
+  } else if (S.phase === 'ended') {
     const ok = S.final && S.final.bettors.includes(PID);
     act = `<div class="big">${ok ? '🏆 你押中了！<br>最強董事就是你' : '感謝董事會的參與！'}</div><div class="small">請看大螢幕拆禮物</div>`;
   } else if (pd && (pd.kind === 'game' || pd.kind === 'realpk') && !pd.players.includes(PID)) {
@@ -537,7 +556,12 @@ function renderJoin(editing) {
   const taken = new Set(Object.values(S.players).filter((p) => p.pid !== PID).map((p) => p.avatar));
   if (!form.avatar || taken.has(form.avatar)) form.avatar = G.avatars.find((a) => !taken.has(a)) || G.avatars[0];
   const roles = [['staff', '正式員工', '搶禮物'], ['probation', '試用期', '拚紅包'], ['guest', '外賓', '當董事']];
-  app.innerHTML = `<div class="card">
+  const gone = editing ? [] : Object.values(S.players).filter((p) => !p.on);
+  const backHTML = gone.length ? `<div class="card" style="background:var(--sun)"><h2>🔌 剛剛斷線了嗎？</h2>
+    <p style="font-weight:700;margin:0 0 10px">點自己的名字，回到原本的角色（錢、禮物、道具都還在）</p>
+    <div class="opts">${gone.map((p) => `<button class="btn paper" data-back="${p.pid}"><span>${p.avatar} ${esc(p.name)}</span><small>${G.roles[p.role].name}</small></button>`).join('')}</div></div>`
+    : !editing && S.phase !== 'lobby' ? '<div class="card" style="background:var(--sun);font-weight:700">🔌 剛剛斷線、換手機的人：等大約 20 秒，這裡會出現你的名字，點一下就能回來。</div>' : '';
+  app.innerHTML = backHTML + `<div class="card">
     <h2>${editing ? '修改資料' : '加入遊戲'}</h2>
     ${S.phase !== 'lobby' && !editing ? '<p style="font-weight:700;margin:0 0 8px">遊戲進行中，加入後從起點出發 🏃</p>' : ''}
     <label class="f">你的名字（最多 8 字）</label>
@@ -547,6 +571,16 @@ function renderJoin(editing) {
     <label class="f">選一隻代表你的動物</label>
     <div class="avs">${G.avatars.map((a) => `<button data-a="${a}" class="${form.avatar === a ? 'on' : ''}${taken.has(a) ? ' taken' : ''}" ${taken.has(a) ? 'disabled' : ''}>${a}</button>`).join('')}</div>
     <button class="btn red wide" id="joinBtn">${editing ? '儲存' : '加入！'}</button></div>`;
+  document.querySelectorAll('[data-back]').forEach((b) => b.onclick = () => {
+    const p = P(b.dataset.back);
+    if (!p || p.on) return;
+    if (!confirm(`你是「${p.name}」嗎？`)) return;
+    PID = p.pid; ls('wy26_pid_' + ROOM, PID);
+    profile = { name: p.name, role: p.role, avatar: p.avatar };
+    ls('wy26v2_prof_' + ROOM + PID, JSON.stringify(profile)); ls('wy26v2_prof_last', JSON.stringify(profile));
+    try { peeks = JSON.parse(ls('wy26v2_peek_' + ROOM + PID)) || {}; } catch (e) { peeks = {}; }
+    send({ t: 'back' }); keepAwake(); render();
+  });
   $('nm').oninput = (e) => form.name = e.target.value;
   document.querySelectorAll('[data-r]').forEach((b) => b.onclick = () => { form.role = b.dataset.r; renderJoin(editing); });
   document.querySelectorAll('[data-a]').forEach((b) => b.onclick = () => { form.avatar = b.dataset.a; renderJoin(editing); });
@@ -589,8 +623,8 @@ function renderMC() {
       ${S.phase === 'ceremony' ? '<button class="btn paper" data-c="cerSkip">跳過典禮</button>' : ''}
       ${S.read ? '<button class="btn" data-c="skip">看完了，繼續</button>' : ''}
       <button class="btn" data-c="roll" ${S.phase !== 'roll' ? 'disabled' : ''}>代擲骰子</button>
-      <button class="btn paper" data-c="next" ${!inGame() || S.phase === 'privilege' || S.phase === 'bonus' ? 'disabled' : ''}>跳到下一位</button>
-      <button class="btn red" data-c="end" ${!inGame() || S.phase === 'privilege' || S.phase === 'bonus' ? 'disabled' : ''}>結束遊戲</button>
+      <button class="btn paper" data-c="next" ${!inGame() || S.phase === 'privilege' ? 'disabled' : ''}>跳到下一位</button>
+      <button class="btn red" data-c="end" ${!inGame() || S.phase === 'privilege' ? 'disabled' : ''}>結束遊戲</button>
     </div></div>`;
   h += `<div class="card"><h2 style="font-size:18px">手動加扣錢</h2>${ranked().map((p) => `
     <div class="adj"><span>${p.avatar} ${esc(p.name)}・${p.coins}</span>
