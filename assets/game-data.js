@@ -1,4 +1,4 @@
-window.APP_VER = '20261216d'; // 每次更新程式都改這個版本號，手機會自動要求重新整理
+window.APP_VER = '20261223d'; // 每次更新程式都改這個版本號，手機會自動要求重新整理
 
 /* =========================================================
    藝觸即發 — 遊戲內容設定檔
@@ -26,7 +26,7 @@ window.APP_VER = '20261216d'; // 每次更新程式都改這個版本號，手�
      {orSing: {payAll: 10}}      付錢，或改唱一首歌
      {perform: {coins: 20}}      上台表演，做完加錢＋外賓打賞
      {pk: {game, stake}}         選一人 PK，贏的人從輸的人拿錢
-     alt: {...}                  紅包玩家（試用期）改用這個效果
+     alt: {...}                  紅包玩家（新進）改用這個效果
    bad: true → 壞事，玩家可以用免死金牌或挑戰 rescue 指定的小遊戲解除
    ========================================================= */
 
@@ -57,6 +57,9 @@ window.GAME = {
   stealRise: 0.5,      // 禮物每被搶一次，價格漲多少（0.5 = 漲 50%），越早搶越便宜
   // 搖手機大決戰：首富特權結束後，藝途幣前幾名一起搖手機，把藝途幣換成現金（依搖的名次乘倍數）
   bonus: { top: 3, secs: 90, mult: [2, 1, 0], rate: 1 },   // rate = 1 藝途幣換幾元
+  holdSecs: 30, // 事件卡、結果卡等人按「繼續」；沒人按，幾秒後自動往下
+  noVoice: ['chance-0', 'chance-2', 'chance-3', 'fate-6', 'boss-3'], // 道具卡：畫面只顯示「神秘道具」，沒有錄故事
+  pkStealLoss: 30,     // 踩到搶禮物格改用 PK 搶，輸了要賠多少
   brokerFee: 30,       // 紅包玩家當禮物仲介的抽成
   pkCoins: 50,         // PK 有紅包玩家參與時，贏的人拿的錢
   privilegeTop: 3,     // 結算前首富特權的名額
@@ -70,7 +73,7 @@ window.GAME = {
     { tier: 4, name: '全聯禮券 500 元', public: false, icon: '🛒' },
     { tier: 4, name: '辦公室按摩枕', public: false, icon: '💆' },
   ],
-  // 試用期紅包：依最終名次（全部玩家一起排）
+  // 新進紅包：依最終名次（全部玩家一起排）
   redPacket: [
     { upTo: 3, amount: 1000 },
     { upTo: 6, amount: 800 },
@@ -182,10 +185,10 @@ window.GAME = {
     { type: 'pk' }, { type: 'fate' }, { type: 'event', cat: 'expo' },
     { type: 'event', cat: 'admin', corner: true },
     { type: 'event', cat: 'dainy' }, { type: 'pk' }, { type: 'event', cat: 'fin' },
-    { type: 'chance' }, { type: 'peek' }, { type: 'event', cat: 'tea' },
+    { type: 'gift' }, { type: 'peek' }, { type: 'event', cat: 'tea' },
     { type: 'event', cat: 'boss', corner: true },
     { type: 'pk' }, { type: 'gift' }, { type: 'event', cat: 'web' },
-    { type: 'fate' }, { type: 'event', cat: 'expo' }, { type: 'pk' },
+    { type: 'fate' }, { type: 'gift' }, { type: 'pk' },
     { type: 'event', cat: 'party', corner: true },
     { type: 'event', cat: 'social' }, { type: 'event', cat: 'proj' }, { type: 'pk' },
     { type: 'event', cat: 'biz' }, { type: 'chance' }, { type: 'gift' },
@@ -275,14 +278,14 @@ window.GAME = {
   bugPairs: [['0', 'O'], ['1', 'l'], ['5', 'S'], ['8', 'B']],
 
   items: {
-    shield: { name: '免死金牌', icon: '🛡️', desc: '遇到壞事時可以抵銷一次' },
-    lock: { name: '防盜鎖', icon: '🔒', desc: '下一次有人要搶你的禮物時自動擋下' },
-    peek: { name: '偷看券', icon: '👀', desc: '隨時可以在手機上偷看一份禮物' },
-    sub: { name: '代打卡', icon: '🦸', desc: 'PK 時可以請任何人替你上場' },
+    shield: { name: '免死金牌', icon: '🛡️', desc: '壞事直接抵銷，一毛都不用付', how: '踩到壞事時，手機會多一個「🛡️ 用免死金牌」的按鈕，按下去就好' },
+    lock: { name: '防盜鎖', icon: '🔒', desc: '擋下一次別人搶你的禮物', how: '全自動，不用按。有人來搶時它會自己生效' },
+    peek: { name: '偷看券', icon: '👀', desc: '偷看任何一份禮物到底是什麼', how: '隨時都能用：在手機的「我的道具」按「使用」' },
+    sub: { name: '代打卡', icon: '🦸', desc: 'PK 找別人替你上場，同事或外賓都行', how: '有人跟你 PK 時，開打前手機會問你要不要用' },
   },
   roles: {
     staff: { name: '正式員工', tag: '' },
-    probation: { name: '試用期', tag: '紅包' },
+    probation: { name: '新鮮的肝/新進', tag: '紅包' },
     guest: { name: '外賓', tag: '董事' },
   },
 

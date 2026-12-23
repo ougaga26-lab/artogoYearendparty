@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>藝觸即發｜主畫面</title>
-<link rel="stylesheet" href="assets/style.css?v=20261216d">
+<link rel="stylesheet" href="assets/style.css?v=20261223d">
 <style>
   body { overflow: hidden; height: 100vh; }
 
@@ -73,9 +73,17 @@
   .pkc .i { font-size: 5cqw; line-height: 1.1; } .pkc .n { font-size: 1.9cqw; font-weight: 900; } .pkc .t { font-size: 1.2cqw; font-weight: 700; color: var(--muted); }
   .pkc.on { background: var(--yellow); transform: translateY(-.8cqw) scale(1.06); }
   @keyframes pkflip { from { transform: rotateY(90deg); opacity: 0; } to { transform: none; opacity: 1; } }
-  .cardview .readbar { width: 56%; height: 1cqw; background: #fff; border: 2px solid var(--ink); border-radius: 99px; overflow: hidden; }
-  .cardview .readbar i { display: block; height: 100%; background: var(--ink); animation: readbar linear forwards; }
-  @keyframes readbar { from { width: 100%; } to { width: 0; } }
+  /* 有事件時：棋盤和排行榜變暗，只看中間那張卡 */
+  .tile, .side .lb-list { transition: opacity .35s ease; }
+  .focus .tile:not(.here) { opacity: .4; } .focus .side .lb-list { opacity: .45; } .focus .tokens .token:not(.cur) { opacity: .45; }
+  .cardview .go { font-size: 2.5cqw; padding: 1cqw 3.4cqw; }
+  .cardview.d-result { gap: 1.2cqw; } .cardview.d-result .cic { font-size: 6cqw; } .cardview.d-result h2 { font-size: 3.8cqw; } .cardview.d-result p { font-size: 2.2cqw; }
+  .rrows { display: grid; gap: .8cqw; width: 100%; } .rrows.many { grid-template-columns: 1fr 1fr; }
+  .rrow { display: flex; align-items: center; gap: 1.2cqw; background: #fff; border: 3px solid var(--ink); border-radius: 12px; padding: .9cqw 1.4cqw; text-align: left; }
+  .rrow .avatar { width: 5cqw; height: 5cqw; font-size: 3cqw; flex: none; } .rrow .rn { flex: 1; min-width: 0; font-size: 2.5cqw; line-height: 1.2; } .rrow small { display: block; font-size: 1.6cqw; font-weight: 700; color: var(--muted); }
+  .rrow .rd { font-size: 4cqw; font-weight: 900; } .rrow .rd.up { color: #1f8a5b; } .rrow .rd.dn { color: var(--red); } .rrow .rt { font-size: 1.9cqw; font-weight: 700; white-space: nowrap; }
+  .many .rrow { padding: .5cqw .9cqw; gap: .7cqw; } .many .avatar { width: 3.4cqw; height: 3.4cqw; font-size: 2cqw; } .many .rn { font-size: 1.8cqw; } .many small { font-size: 1.25cqw; } .many .rd { font-size: 2.4cqw; } .many .rt { font-size: 1.4cqw; }
+  .rnone { font-size: 2.6cqw; font-weight: 900; }
   .cardview .readhint { font-size: 1.5cqw; font-weight: 700; color: var(--muted); }
   .cardview .owner { font-size: 1.8cqw; font-weight: 700; color: var(--muted); }
   .cardview .live { font-size: 2.8cqw; font-weight: 900; background: #fff; border: 3px dashed var(--ink); border-radius: 14px; padding: 1cqw 2cqw; line-height: 1.35; }
@@ -125,6 +133,10 @@
   .lb h3 { margin: 0; font-size: 20px; font-weight: 900; display: flex; justify-content: space-between; align-items: center; }
   .lb-list { flex: 1; min-height: 0; display: grid; gap: 7px; align-content: start; overflow: hidden; }
   .lb-list.two { grid-template-columns: 1fr 1fr; }
+  .lbh { grid-column: 1 / -1; font-weight: 900; font-size: 16px; margin-top: 4px; }
+  .row.guest { background: var(--lilac); }
+  .gsgrid { grid-column: 1 / -1; display: grid; gap: 6px; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); }
+  .gsgrid.tight { grid-template-columns: repeat(3, minmax(0, 1fr)); } .gsgrid.tight .row { grid-template-columns: 14px 28px minmax(0, 1fr) auto; gap: 5px; padding: 3px 7px; } .gsgrid.tight .avatar { width: 28px; height: 28px; font-size: 16px; } .gsgrid.tight .rk, .gsgrid.tight .nm { font-size: 15px; } .gsgrid.tight .co { font-size: 15px; } .gsgrid.tight .meta { font-size: 11px; white-space: nowrap; overflow: hidden; flex-wrap: nowrap; }
   .lb-list.two .row { grid-template-columns: 22px 34px 1fr auto; gap: 6px; padding: 4px 8px; }
   .lb-list.two .row .avatar { width: 32px; height: 32px; font-size: 19px; }
   .lb-list.two .row .nm { font-size: 16px; }
@@ -210,33 +222,42 @@
   .gtable img { width: 48px; height: 48px; object-fit: cover; border-radius: 8px; border: 2px solid var(--ink); vertical-align: middle; }
 
   /* ---------- 結算 ---------- */
-  .final { min-height: 100vh; padding: 30px 48px; display: flex; flex-direction: column; align-items: center; gap: 22px; }
-  .final .big { font-size: clamp(44px, 5vw, 96px); -webkit-text-stroke-width: 10px; }
-  .final h3 { margin: 0; font-size: 26px; font-weight: 900; }
-  .podium { display: flex; align-items: flex-end; gap: 22px; }
-  .pod { width: 200px; text-align: center; }
-  .pod .avatar { width: 84px; height: 84px; font-size: 52px; margin-bottom: 6px; }
-  .pod .nm { font-size: 24px; font-weight: 900; }
-  .pod .co { font-size: 20px; font-weight: 900; }
-  .pod .block { margin-top: 8px; border: 3px solid var(--ink); border-radius: 14px 14px 0 0; box-shadow: var(--shadow); display: grid; place-items: center; font-size: 48px; font-weight: 900; }
-  .pod.p1 .block { height: 150px; background: var(--yellow); } .pod.p2 .block { height: 105px; background: #dfe6ee; } .pod.p3 .block { height: 75px; background: #f0c39a; }
-  .gifts { display: flex; flex-wrap: wrap; gap: 16px; justify-content: center; max-width: 1400px; }
-  .gcard { width: 160px; min-height: 200px; perspective: 800px; cursor: pointer; }
-  .gcard .in { position: relative; width: 100%; height: 100%; min-height: 200px; transition: transform .6s; transform-style: preserve-3d; }
-  .gcard.open .in { transform: rotateY(180deg); }
-  .gcard .f, .gcard .b { position: absolute; inset: 0; backface-visibility: hidden; border: 3px solid var(--ink); border-radius: 16px; box-shadow: var(--shadow); padding: 12px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; text-align: center; font-weight: 900; }
-  .gcard .f { background: var(--red); color: #fff; }
-  .gcard .f .gi { font-size: 64px; }
-  .gcard .b { background: var(--paper); transform: rotateY(180deg); }
-  .gcard .b img { width: 100%; height: 100px; object-fit: cover; border-radius: 10px; border: 2px solid var(--ink); }
-  .gcard .who { font-size: 16px; }
-  .gcard .gn { font-size: 20px; line-height: 1.2; }
-  .finrow { display: flex; flex-wrap: wrap; gap: 14px; justify-content: center; }
-  .finbox { padding: 12px 20px; text-align: center; min-width: 180px; }
-  .finbox .t { font-weight: 900; color: var(--red); font-size: 16px; }
-  .finbox .w { font-weight: 900; font-size: 22px; }
-  .finbox .d { font-weight: 700; font-size: 13px; color: var(--muted); }
-  .rest { display: flex; flex-wrap: wrap; gap: 6px 16px; justify-content: center; font-weight: 900; font-size: 17px; max-width: 1200px; }
+  #final { overflow: hidden; }
+  .fin { height: 100vh; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; padding: 2.4vh 3vw; }
+  .fsteps { display: flex; justify-content: center; align-items: center; gap: 8px; font-weight: 900; font-size: clamp(14px, 1.15vw, 22px); }
+  .fsteps span { background: var(--paper); border: 3px solid var(--ink); border-radius: 99px; padding: 2px 16px; opacity: .55; } .fsteps i { width: 1.6vw; height: 3px; background: var(--ink); opacity: .4; }
+  .fsteps .on { background: var(--yellow); opacity: 1; transform: scale(1.12); } .fsteps .done { background: var(--mint); opacity: .9; }
+  .fbody { min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2.2vh; padding: 1.5vh 0; text-align: center; }
+  .ft { font-size: clamp(34px, 3.9vw, 78px); -webkit-text-stroke-width: 9px; text-shadow: 0 8px 0 var(--ink); }
+  .f0 { font-size: clamp(80px, 12vw, 240px); -webkit-text-stroke-width: 14px; text-shadow: 0 14px 0 var(--ink); animation: rvpop .7s cubic-bezier(.2,1.5,.4,1) both; }
+  .fs { font-size: clamp(22px, 2.3vw, 44px); font-weight: 900; line-height: 1.6; }
+  .fnav { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; } .fnav > :last-child { justify-self: end; } .fnav > :first-child { justify-self: start; }
+  .fnav .btn.red, .fnav .btn:not(.sm) { font-size: clamp(22px, 2vw, 38px); padding: 12px 44px; } .fnav .tip { font-weight: 700; font-size: 14px; color: var(--muted); }
+  .fw { display: inline-flex; align-items: center; gap: .35em; font-weight: 900; font-size: clamp(28px, 3vw, 58px); } .fw .avatar { width: 1.5em; height: 1.5em; font-size: .95em; }
+  .fpod { display: flex; align-items: flex-end; gap: 1.6vw; }
+  .fp { width: 21vw; font-weight: 900; } .fp .avatar { width: 7vw; height: 7vw; font-size: 4.4vw; } .fp .nm { font-size: clamp(24px, 2.6vw, 50px); } .fp .co { font-size: clamp(18px, 1.7vw, 32px); color: var(--red); }
+  .fp .qq { font-size: 7vw; line-height: 1.3; opacity: .35; }
+  .fp .bl { margin-top: 1vh; border: 5px solid var(--ink); border-radius: 18px 18px 0 0; display: grid; place-items: center; font-size: 5vw; } .fp.n1 .bl { height: 27vh; background: var(--yellow); } .fp.n2 .bl { height: 18vh; background: #dfe6ee; } .fp.n3 .bl { height: 12vh; background: #f0c39a; }
+  .fp.new .avatar, .fp.new .nm, .fp.new .co { animation: rvpop .7s cubic-bezier(.2,1.5,.4,1) both; }
+  .frest { display: flex; flex-wrap: wrap; justify-content: center; gap: .5vh 2vw; font-weight: 900; font-size: clamp(16px, 1.5vw, 28px); }
+  .fgift { min-width: 40vw; background: var(--paper); border: 6px solid var(--ink); border-radius: 30px; box-shadow: 0 14px 0 var(--ink); padding: 2.4vh 4vw; display: flex; flex-direction: column; align-items: center; gap: 1.4vh; font-weight: 900; }
+  .fgift.open { animation: rvpop .7s cubic-bezier(.2,1.5,.4,1) both; } .fgift.t1 { background: var(--yellow); } .fgift.t2 { background: #dfe6ee; } .fgift.t3 { background: #f0c39a; } .fgift.red { background: #f6a596; }
+  .fgift img { height: 25vh; max-width: 46vw; object-fit: contain; border: 5px solid var(--ink); border-radius: 18px; background: #fff; } .fgift .noimg { font-size: 16vh; line-height: 1.2; }
+  .fgift .tr { font-size: clamp(22px, 2.2vw, 42px); } .fgift .gn { font-size: clamp(36px, 4.4vw, 88px); line-height: 1.15; color: var(--red); }
+  .fgift .env { font-size: 26vh; line-height: 1.15; animation: wob .5s ease-in-out infinite; --amp: 4deg; } .fgift .cash { font-size: clamp(60px, 9vw, 180px); line-height: 1.1; color: #fff; -webkit-text-stroke: 10px var(--ink); paint-order: stroke fill; }
+  .gbox.big.gfin { width: 27vh; --amp: 4deg; --sp: .5s; }
+  .fdots { display: flex; gap: 10px; flex-wrap: wrap; justify-content: center; } .fdots span { border: 3px solid var(--ink); border-radius: 99px; padding: 0 14px; font-weight: 900; font-size: clamp(14px, 1.2vw, 22px); background: #fff; opacity: .6; } .fdots .cur { opacity: 1; transform: scale(1.15); background: var(--yellow); }
+  .faw { display: grid; grid-template-columns: repeat(3, 25vw); gap: 2.2vh 1.6vw; } .faw .card { padding: 2vh 1vw; font-weight: 900; min-height: 26vh; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .faw .off { opacity: .35; } .faw .new { background: var(--yellow); animation: rvpop .6s cubic-bezier(.2,1.5,.4,1) both; } .faw .ic { font-size: 6.4vh; line-height: 1.1; } .faw .t { font-size: clamp(18px, 1.7vw, 32px); color: var(--red); } .faw .w { font-size: clamp(22px, 2.3vw, 44px); } .faw .d { font-size: clamp(13px, 1.1vw, 20px); color: var(--muted); }
+  .fall { display: flex; flex-wrap: wrap; gap: 1.6vh 1.1vw; justify-content: center; } .fall .card { width: 17.2vw; padding: 1.2vh .9vw; font-weight: 900; text-align: left; } .fall .top { background: var(--sun); }
+  .fall .h { display: flex; align-items: center; gap: .3em; font-size: clamp(18px, 1.6vw, 30px); white-space: nowrap; overflow: hidden; } .fall .h .avatar { width: 1.6em; height: 1.6em; font-size: .9em; flex: none; } .fall .h b { min-width: 1.2em; text-align: center; }
+  .fall .g { display: flex; align-items: center; gap: .6vw; font-size: clamp(14px, 1.2vw, 22px); line-height: 1.25; margin-top: .8vh; } .fall .g img { width: 3.6vw; height: 3.6vw; object-fit: cover; border: 3px solid var(--ink); border-radius: 10px; flex: none; } .fall .g .noimg { font-size: 2.6vw; } .fall .g small { display: block; color: var(--muted); font-size: .8em; }
+  .fall .y { color: var(--red); font-size: clamp(18px, 1.7vw, 32px); margin-top: .4vh; }
+  .fgs { font-weight: 900; font-size: clamp(16px, 1.4vw, 26px); } .fgs span { margin: 0 .5em; }
+  .sd-p .md { font-size: clamp(30px, 3.4vw, 64px); line-height: 1; } .sd-p.wait .cash { color: var(--muted); }
+  .itguide { display: grid; grid-template-columns: repeat(4, 1fr); gap: 1.4vw; max-width: 1500px; } .itguide .card { padding: 2.2vh 1.2vw; text-align: center; font-weight: 900; animation: pop .45s ease both; }
+  .itguide .ic { font-size: 8vh; line-height: 1.1; } .itguide .nm { font-size: clamp(20px, 1.9vw, 36px); } .itguide .d { font-size: clamp(15px, 1.3vw, 24px); margin: .6vh 0 1.2vh; } .itguide .h { font-size: clamp(13px, 1.1vw, 20px); line-height: 1.45; background: var(--sun); border: 3px solid var(--ink); border-radius: 12px; padding: 1vh .8vw; }
+  .tipbar.item { background: var(--mint); font-size: clamp(22px, 2.8vw, 52px); } .tipbar small { font-size: .55em; background: #fff; border: 3px solid var(--ink); border-radius: 99px; padding: 0 .7em; margin-left: .3em; }
 
   .toasts { position: fixed; top: 16px; left: 50%; transform: translateX(-50%); z-index: 80; display: flex; flex-direction: column; gap: 8px; align-items: center; pointer-events: none; }
   .toast { background: var(--ink); color: #fff; font-weight: 900; font-size: 20px; padding: 10px 22px; border-radius: 99px; animation: pop .3s ease; }
@@ -412,8 +433,8 @@
       <div class="tagline">一年份的怨氣，今晚一次發洩</div>
       <div class="card rules">
         <ol>
-          <li>手機<b>掃右邊 QR Code</b>，選身分：正式員工／試用期／外賓</li>
-          <li>開場<b>抽獎典禮</b>：搖手機搶順序，正式員工輪流挑禮物盒、當場拆開；試用期拆<b>紅包</b>，名次決定金額</li>
+          <li>手機<b>掃右邊 QR Code</b>，選身分：正式員工／新鮮的肝/新進／外賓</li>
+          <li>開場<b>抽獎典禮</b>：搖手機搶順序，正式員工輪流挑禮物盒、當場拆開；新進拆<b>紅包</b>，名次決定金額</li>
           <li>踩到事件格才知道是好事還是壞事；壞事可以<b>挑戰小遊戲</b>化解</li>
           <li>賺來的藝途幣拿去<b>搶禮物</b>、在 <b>PK 格</b>用對決換禮物</li>
           <li>外賓是<b>董事會</b>：幫人翻命運牌、打賞、投票、押寶誰拿頭獎</li>
@@ -478,11 +499,11 @@
     <div class="card lb">
       <h3>排行榜・禮物 <span class="netst"><span class="dot" id="netDot2"></span><span id="netTxt2"></span></span></h3>
       <div class="lb-list" id="lb"></div>
-      <div class="guests" id="guestsLine"></div>
       <div class="controls">
         <button class="btn sm paper" id="cRoll">代擲骰子 ␣</button>
         <button class="btn sm paper" id="cNext">跳到下一位 N</button>
         <button class="btn sm paper" id="cSound">音效：開</button>
+        <button class="btn sm paper" id="cVoice">配音：開</button>
         <span class="spacer"></span>
         <button class="btn sm red" id="cEnd">結束遊戲</button>
       </div>
@@ -509,9 +530,9 @@
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="assets/game-data.js?v=20261216d"></script>
-<script src="assets/net.js?v=20261216d"></script>
-<script src="assets/broadcast.js?v=20261216d"></script>
+<script src="assets/game-data.js?v=20261223d"></script>
+<script src="assets/net.js?v=20261223d"></script>
+<script src="assets/broadcast.js?v=20261223d"></script>
 <script>
 const G = window.GAME;
 const N = G.tiles.length;
@@ -551,7 +572,11 @@ const giftText = (g, reveal) => g ? `${tierName(g)}${(g.public || reveal) ? '・
 const pickOne = (arr) => arr[Math.floor(Math.random() * arr.length)];
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 
-function save() { try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {} }
+function save() {
+  // 還沒有人加入的空大廳不存：剛重新整理時，上一局的存檔要留著，不然再整理一次就救不回來了
+  if (S.phase === 'lobby' && !Object.keys(S.players).length) return;
+  try { localStorage.setItem(LS, JSON.stringify(S)); } catch (e) {}
+}
 function sync() {
   S.seq++;
   const now = Date.now();
@@ -623,7 +648,7 @@ function onMsg(m) {
         const used = pd.res[m.pid] || 0;
         const add = Math.max(0, Math.min(20 - used, m.n | 0));
         for (let i = 0; i < Math.min(m.n | 0, 6); i++) setTimeout(spawnHeart, i * 90);
-        if (add) { pd.res[m.pid] = used + add; pd.total = (pd.total || 0) + add; addCoins(P(pd.pid), add, true, false); tipBanner(p, P(pd.pid), add); sync(); }
+        if (add) { pd.res[m.pid] = used + add; pd.total = (pd.total || 0) + add; p.tipped = (p.tipped || 0) + add; addCoins(P(pd.pid), add, true, false); tipBanner(p, P(pd.pid), add); sync(); }
       }
       break;
     case 'tip2':
@@ -633,7 +658,7 @@ function onMsg(m) {
         if (S.phase === 'ended') { tipBanner(p, P(m.who), 0); break; } // 大決戰只加油，不影響現金
         const k = m.pid + '>' + m.who, used = pd.tips[k] || 0;
         const add = Math.max(0, Math.min(G.tipChallenge - used, m.n | 0));
-        if (add) { pd.tips[k] = used + add; pd.tipSum[m.who] = (pd.tipSum[m.who] || 0) + add; addCoins(P(m.who), add, true, false); tipBanner(p, P(m.who), add); sync(); }
+        if (add) { pd.tips[k] = used + add; pd.tipSum[m.who] = (pd.tipSum[m.who] || 0) + add; p.tipped = (p.tipped || 0) + add; addCoins(P(m.who), add, true, false); tipBanner(p, P(m.who), add); sync(); }
       }
       break;
     case 'ready':
@@ -671,7 +696,7 @@ function onMsg(m) {
     case 'bet':
       if (p && p.role === 'guest' && !(inGame() && S.round >= S.maxRounds) && S.phase !== 'ended') { p.bet = m.target || null; sync(); }
       break;
-    case 'skip': if (skipFn && m.pid === curPid()) skipFn(); break;
+    case 'skip': if (skipFn && S.read && m.pid === curPid() && m.rid === S.read.from) skipFn(); break; // rid：重複送達的「繼續」不會連跳兩步
     case 'mc': if (String(m.key) === S.mcKey) handleMc(m); break;
   }
 }
@@ -690,7 +715,7 @@ function handleJoin(m) {
     if (role !== 'guest') {
       S.order.push(p.pid);
       if (inGame() && role === 'staff' && S.phase !== 'ceremony') { const spare = S.gifts.find((g) => !g.holder); if (spare) spare.holder = p.pid; }
-      if (inGame() && S.phase !== 'ceremony') for (let i = 0; i < G.itemDrop.start; i++) giveItem(p); // 中途加入也有開局道具
+      if (inGame() && S.phase !== 'ceremony') for (let i = 0; i < G.itemDrop.start; i++) giveItem(p, null, 'start'); // 中途加入也有開局道具
     }
     toast(`${avatar} ${name} 加入了（${G.roles[role].name}）！`);
     sfx('join');
@@ -752,9 +777,9 @@ async function pickPlayer(p, title, cands, timeout = 40000) {
   const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title, options: cands.map((c) => ({ v: c.pid, label: `${c.avatar} ${c.name}`, sub: `${c.coins} 幣` })) }, timeout, pickOne(cands).pid);
   return P(v);
 }
-// 讓大家看清楚卡片：倒數條跑完才往下，當事人手機可以按「看完了」提早繼續
+// 讓大家看清楚：等當事人手機按「繼續」（或電腦按空白鍵），沒人按就等 G.holdSecs 秒
 let skipFn = null;
-const readMs = (txt) => Math.min(9000, Math.max(4500, 2500 + String(txt || '').length * 110));
+const hold = () => readWait(G.holdSecs * 1000);
 function readWait(ms) {
   const id = runId;
   S.read = { from: Date.now(), ms }; sync();
@@ -772,7 +797,7 @@ function startGame() {
   if (!S.order.length) { toast('還沒有玩家加入喔'); return; }
   cancelChain();
   for (let i = S.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [S.order[i], S.order[j]] = [S.order[j], S.order[i]]; }
-  for (const p of Object.values(S.players)) Object.assign(p, { pos: 0, coins: G.startCoins, items: [], drinks: null, stats: { wins: 0, bad: 0, steals: 0, laps: 0 } });
+  for (const p of Object.values(S.players)) Object.assign(p, { pos: 0, coins: G.startCoins, items: [], drinks: null, tipped: 0, stats: { wins: 0, bad: 0, steals: 0, laps: 0 } });
   // 禮物先裝進盒子，開場典禮再一盒一盒拆
   S.gifts = loadGifts().map((g) => Object.assign({}, g, { holder: null, steals: 0, guard: null }));
   const gs = shuffle(S.gifts.slice());
@@ -783,17 +808,17 @@ function startGame() {
 }
 
 /* ================= 開場抽獎典禮 ================= */
-// 1. 全員搖手機搶順序 → 2. 正式員工照順序挑禮物盒、搖手機開盒 → 3. 試用期拆紅包 → 4. 開局戰況
+// 1. 全員搖手機搶順序 → 2. 正式員工照順序挑禮物盒、搖手機開盒 → 3. 新進拆紅包 → 4. 開局戰況
 let shakeLive = {}, openPower = 0, goTimer = null;
 function shuffle(a) { for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; } return a; }
 
 async function ceremonyFlow() {
   const C = S.cer;
-  C.step = 'intro'; sync();
-  await sleep(4500);
+  C.step = 'intro'; sync(); say('host-start');
+  await sleep(4500); await voiceDone(9000);
   // 搖手機搶順序
   const ps = boardPlayers();
-  C.step = 'shake'; shakeLive = {};
+  C.step = 'shake'; shakeLive = {}; say('host-cer');
   const pd = { kind: 'shake', players: ps.map((p) => p.pid), ready: {}, go: false, goAt: 0 };
   clearTimeout(goTimer); goTimer = setTimeout(goShake, 30000);
   const res = await collect(pd, 0);
@@ -816,7 +841,7 @@ async function ceremonyFlow() {
     await sleep(1200);
     await openStep(p, box);
   }
-  // 試用期拆紅包
+  // 新進拆紅包
   for (const p of ranked.filter((x) => x.role === 'probation')) {
     if (P(p.pid)) await openStep(p, null);
   }
@@ -847,15 +872,23 @@ function goShake() {
   const id = pd.id;
   setTimeout(() => { if (S.pending && S.pending.id === id) resolvePending(); }, 3000 + 10000 + 4000);
 }
-function finishCeremony() {
+async function finishCeremony() {
   // 被跳過或中途有人加入：還沒有禮物的正式員工，隨機分剩下的
   const C = S.cer || {};
   const left = shuffle(S.gifts.filter((g) => !g.holder));
   boardPlayers().filter((p) => p.role === 'staff' && !giftOf(p.pid)).forEach((p) => { const g = left.shift(); if (g) g.holder = p.pid; });
   S.prophets = C.prophets || [];
-  S.cer = null; S.pending = null; S.phase = 'turn'; S.turn = 0;
-  for (let i = 0; i < G.itemDrop.start; i++) boardPlayers().forEach((p) => giveItem(p));
-  toast(G.itemDrop.start ? '禮物分好了，每人再送一個神秘道具 🎒' : '禮物分好了，開始擲骰子！');
+  S.pending = null; S.turn = 0;
+  // 開局道具：大螢幕先介紹 4 種道具怎麼用，手機同時收到自己的那一個（已經在介紹時按跳過就不再發）
+  if (G.itemDrop.start && C.step !== 'items') {
+    S.cer = Object.assign({ boxes: [], gbets: {} }, C, { step: 'items', cur: null, reveal: null });
+    S.phase = 'ceremony'; sync(); sfx('fanfare'); say('host-items');
+    for (let i = 0; i < G.itemDrop.start; i++) boardPlayers().forEach((p) => giveItem(p, null, 'start'));
+    sync();
+    await readWait(45000);
+  }
+  S.cer = null; S.phase = 'turn';
+  toast('開始擲骰子！'); say('host-go');
   return startTurn();
 }
 function skipCeremony() {
@@ -887,11 +920,12 @@ function nextTurn() {
     S.turn = 0; S.round++;
     if (S.round > S.maxRounds) { S.round = S.maxRounds; return endGame(); }
     toast(`第 ${S.round} 輪開始！`);
+    if (S.round === S.maxRounds) say('host-last');
     if (S.round === S.maxRounds) setTimeout(() => toast('🔥 最後一輪！董事會押寶已鎖定'), 900);
   }
   return startTurn();
 }
-function forceNext() { if (S.phase === 'ceremony') return; cancelChain(); S.card = null; run(nextTurn); }
+function forceNext() { if (S.phase === 'ceremony') return; cancelChain(); hush(); S.card = null; run(nextTurn); }
 
 const d6 = () => 1 + Math.floor(Math.random() * 6);
 async function doRoll() {
@@ -905,14 +939,42 @@ async function doRoll() {
   S.msg = `${p.name} 擲出 ${v} 點！`; S.phase = 'moving'; sync(); sfx('dice');
   await sleep(600);
   await moveBy(p, v);
+  const snap = snapTurn(); // 過起點的薪水走路時已經公布，結果卡只算這個事件
+  turnQuip = false;
   const ctx = { extra: false, depth: 0 };
   await land(p, ctx);
-  S.pending = null; S.phase = 'result'; sync();
-  await readWait(3800);
+  await showResult(p, snap);
   S.card = null;
   if (ctx.extra) { S.phase = 'roll'; S.dice = null; S.msg = `${p.name} 再擲一次！`; S.rollDeadline = Date.now() + 45000; sync(); armAutoRoll(); return; }
   return nextTurn();
 }
+// 第三拍：把這回合所有變化整理成一張結果卡（誰、從多少變多少、道具、禮物）
+const snapTurn = () => Object.fromEntries(boardPlayers().map((x) => [x.pid, { c: x.coins, i: x.items.length, g: (giftOf(x.pid) || {}).id }]));
+async function showResult(p, snap) {
+  S.pending = null; S.phase = 'result'; sync();
+  await sleep(200);
+  for (let i = 0; i < 14 && document.querySelector('.bigfx'); i++) await sleep(200); // 等加扣錢動畫播完，才不會蓋住結果
+  const c = S.card || {};
+  const rows = boardPlayers().filter((x) => snap[x.pid]).map((x) => {
+    const o = snap[x.pid], g = giftOf(x.pid), og = S.gifts.find((y) => y.id === o.g);
+    const r = { pid: x.pid, from: o.c, to: x.coins, items: x.items.length - o.i };
+    if (g && og && g.id !== og.id) r.gift = [`${tierName(og)}`, `${tierName(g)}`];
+    return r;
+  }).filter((r) => r.from !== r.to || r.items || r.gift);
+  rows.sort((a, b) => (b.pid === p.pid) - (a.pid === p.pid) || !!b.gift - !!a.gift || Math.abs(b.to - b.from) - Math.abs(a.to - a.from));
+  S.card = { deck: 'result', cat: '這回合的結果', icon: c.icon || '🎲', title: c.title || p.name, text: c.status || '', pid: p.pid, tile: c.tile || '', rows };
+  sync(); sfx('card');
+  // 大賺、大賠才吐槽；這回合已經講過短評就不再講。−40 很常出現，只講一半
+  const mine = snap[p.pid] ? p.coins - snap[p.pid].c : 0;
+  if (!turnQuip && mine >= 60) quip('rich', 'rich2');
+  else if (!turnQuip && (mine <= -50 || (mine <= -40 && Math.random() < 0.5))) quip('poor', 'poor2');
+  await hold();
+}
+const resultRows = (rows) => rows.length ? `<div class="rrows${rows.length > 3 ? ' many' : ''}">${rows.map((r) => {
+  const x = P(r.pid), d = r.to - r.from; if (!x) return '';
+  const notes = [r.gift ? `🎁 ${r.gift[0]} → ${r.gift[1]}` : '', r.items > 0 ? `🎒 道具 +${r.items}` : r.items < 0 ? `🎒 用掉 ${-r.items} 個道具` : ''].filter(Boolean);
+  return `<div class="rrow">${avatarHTML(x)}<div class="rn"><b>${esc(x.name)}</b>${notes.length ? `<small>${notes.join('<br>')}</small>` : ''}</div>${d ? `<div class="rd ${d > 0 ? 'up' : 'dn'}">${d > 0 ? '+' : '−'}${Math.abs(d)}</div>` : ''}<div class="rt">${d ? `${r.from} → <b>${r.to}</b>` : `<b>${r.to}</b> 幣`}</div></div>`;
+}).join('')}</div>` : '<div class="rnone">錢和禮物都沒有變</div>';
 async function moveBy(p, n) {
   for (let i = 0; i < n; i++) {
     p.pos = (p.pos + 1) % N;
@@ -928,7 +990,8 @@ function pool(key) { return key === 'chance' || key === 'fate' ? G[key] : G.cate
 function draw(key) {
   const list = pool(key);
   if (!S.decks[key] || !S.decks[key].length) S.decks[key] = list.map((_, i) => i).sort(() => Math.random() - 0.5);
-  return list[S.decks[key].pop()];
+  const i = S.decks[key].pop();
+  return Object.assign({ vid: `${key}-${i}` }, list[i]);
 }
 function tileInfo(t) { return t.type === 'event' ? G.categories[t.cat] : G.special[t.type]; }
 
@@ -943,7 +1006,7 @@ async function land(p, ctx) {
   const t = G.tiles[p.pos];
   switch (t.type) {
     case 'start':
-      showCard({ deck: 'start', icon: '💰', title: '發薪日', text: `停在起點，再加發 ${G.salary}！` }, p);
+      showCard({ deck: 'start', icon: '💰', title: '發薪日', text: `停在起點，再加發 ${G.salary}！` }, p); say('host-payday');
       await sleep(1200); addCoins(p, G.salary); sync(); await sleep(900); return;
     case 'event': {
       const c = G.categories[t.cat];
@@ -961,10 +1024,12 @@ async function resolveCard(card, p, ctx) {
   if (!card.deck) card.deck = card.bad ? 'bad' : 'good';
   // 抽到道具：大螢幕只說「神秘道具」，內容私下傳到當事人手機
   const effNow = p.role === 'probation' && card.effect.alt ? card.effect.alt : card.effect;
-  if (effNow.item) card = Object.assign({}, card, { title: '🎒 神秘道具', text: '你得到一個道具！是什麼只有你的手機看得到' });
+  if (effNow.item) card = Object.assign({}, card, { title: '🎒 神秘道具', text: '你得到一個道具！是什麼、怎麼用，看你的手機' });
   showCard({ deck: card.deck, icon: card.icon, title: card.title, text: card.text, cat: card.cat, bad: !!card.bad }, p);
-  // 壞事接著要選怎麼辦，選項出現前先讓大家看完；好事看完才發錢
-  await readWait(card.bad ? Math.min(6000, readMs(card.text) - 1000) : readMs(card.text));
+  say(effNow.item ? pickOne(['host-item1', 'host-item2']) : card.vid);
+  // 第一拍：只講發生什麼事。按「繼續」後，壞事才出現選項、好事才發錢
+  await hold();
+  hush();
   if (card.bad) {
     const r = await rescue(p, card);
     if (r === true) return;
@@ -983,14 +1048,16 @@ function effText(e) {
 }
 
 // 送道具：不指定就隨機。口袋滿了改給錢，回傳 false
-function giveItem(p, key) {
+function giveItem(p, key, why = 'card') {
   if (p.items.length >= G.maxItems) { addCoins(p, G.itemDrop.fullCoins, true); return false; }
   const it = key || pickOne(Object.keys(G.items).filter((k) => !(p.role === 'probation' && k === 'lock')));
   p.items.push(it);
-  sendPrivate(p.pid, { t: 'item', item: it });
+  sendPrivate(p.pid, { t: 'item', item: it, why });
+  if (ITEM_WHY[why]) itemBanner(p, ITEM_WHY[why]);
   return true;
 }
-const itemTxt = (p) => (giveItem(p) ? '獲得神秘道具 🎒' : `道具滿了，改拿 ${G.itemDrop.fullCoins} 幣`);
+const ITEM_WHY = { challenge: '挑戰過關獎勵', pk: 'PK 安慰獎', card: '抽卡抽到' };
+const itemTxt = (p, why) => (giveItem(p, null, why) ? `拿到一個道具 🎒（${ITEM_WHY[why]}，看手機）` : `道具滿了，改拿 ${G.itemDrop.fullCoins} 幣`);
 async function rescue(p, card) {
   const opts = [{ v: 'accept', label: `認了（${effText(card.effect)}）` }];
   if (p.items.includes('shield')) opts.push({ v: 'shield', label: '🛡️ 用免死金牌' });
@@ -1000,19 +1067,19 @@ async function rescue(p, card) {
   const v = await ask({ kind: 'rescue', by: 'player', pid: p.pid, title: '遇到麻煩了！要怎麼辦？', options: opts }, 40000, 'accept');
   if (v === 'shield') {
     p.items.splice(p.items.indexOf('shield'), 1);
-    setStatus('🛡️ 免死金牌生效！平安過關'); sfx('coin'); await sleep(1800); return true;
+    setStatus('🛡️ 免死金牌生效！平安過關'); sfx('coin'); quip('shield'); await sleep(1800); return true;
   }
   if (v === 'drink') {
     const d = p.drinks && p.drinks.r === S.round ? p.drinks : (p.drinks = { r: S.round, n: 0 });
     d.n++;
     setStatus(`🍺 ${p.name} 選擇喝一杯，罰款減半！`);
-    await cheers(`🍺 ${p.name} 乾杯抵罰！`);
+    await cheers(`🍺 ${p.name} 乾杯抵罰！`); quip('drink');
     return 'drink';
   }
   if (v === 'game') {
     const ok = await playSolo(p, card.rescue, card.variant, card.rescueText);
-    if (ok) { p.stats.wins++; setStatus('🎉 過關！麻煩全部消失'); sfx('fanfare'); await sleep(1800); return true; }
-    setStatus('沒過…只好認了'); sfx('bad'); await sleep(1500);
+    if (ok) { p.stats.wins++; setStatus('🎉 過關！麻煩全部消失'); sfx('fanfare'); quip('pass1', 'pass2', 'pass3'); await sleep(1800); return true; }
+    setStatus('沒過…只好認了'); sfx('bad'); quip('fail1', 'fail2', 'fail3'); await sleep(1500);
   }
   return false;
 }
@@ -1068,7 +1135,7 @@ async function playSolo(p, game, variant, title) {
   const res = await collect({ kind: 'game', mode: 'solo', game, variant, title, seed: 1 + Math.floor(Math.random() * 1e9), players: [p.pid] }, /^(S|M9)/.test(game) ? 150000 : 80000);
   const s = res[p.pid];
   const ok = passes(game, s);
-  setStatus(`成績：${fmtScore(game, s)} → ${ok ? '過關！' : '沒過'}${ok && G.itemDrop.challenge ? `\n${p.name} ${itemTxt(p)}` : ''}`);
+  setStatus(`成績：${fmtScore(game, s)} → ${ok ? '過關！' : '沒過'}${ok && G.itemDrop.challenge ? `\n${p.name} ${itemTxt(p, 'challenge')}` : ''}`);
   await sleep(ok ? 2400 : 1800);
   return ok;
 }
@@ -1114,8 +1181,8 @@ async function pkFlow(a, b, game) {
   let thanks = '';
   if (wf !== w) { thanks = `\n感謝 ${wf.name} 代打！`; if (wf.role !== 'guest') { addCoins(wf, 10, true); thanks += '（代打費 +10）'; } }
   const l = w === a ? b : a;
-  if (G.itemDrop.pkLoser) thanks += `\n安慰獎：${l.name} ${itemTxt(l)}`;
-  setStatus(`🏆 ${w.name} 贏了！${thanks}`); sfx('fanfare');
+  if (G.itemDrop.pkLoser) thanks += `\n${l.name} ${itemTxt(l, 'pk')}`;
+  setStatus(`🏆 ${w.name} 贏了！${thanks}`); sfx('fanfare'); if (Math.random() < 0.5) quip('pkw1', 'pkw2');
   await sleep(thanks ? 2600 : 1500);
   return w;
 }
@@ -1141,8 +1208,8 @@ async function tipPhase(p) {
 }
 
 /* ---------- 禮物 ---------- */
-function blockedByLock(t) {
-  if (t.items.includes('lock')) { t.items.splice(t.items.indexOf('lock'), 1); return true; }
+function blockedByLock(t, by) {
+  if (t.items.includes('lock')) { t.items.splice(t.items.indexOf('lock'), 1); sendPrivate(t.pid, { t: 'used', item: 'lock', text: `${by ? by.name : '有人'} 想搶你的禮物，被防盜鎖擋下來了！` }); return true; }
   return false;
 }
 function swapGifts(a, b, countSteal) {
@@ -1163,9 +1230,10 @@ const giftCands = (p, opts = {}) => boardPlayers().filter((t) => t.pid !== p.pid
 const giftOpt = (x, price) => ({ v: x.t.pid, label: `${giftText(x.g)}（${x.t.avatar} ${x.t.name}）`, sub: price ? `${giftPrice(x.g)} 幣` : `被搶 ${x.g.steals} 次` });
 
 async function stealFrom(p, t, how) {
-  if (blockedByLock(t)) { setStatus(`🔒 ${t.name} 的防盜鎖擋下來了！`); sfx('bad'); await sleep(1800); return false; }
+  if (blockedByLock(t, p)) { setStatus(`🔒 ${t.name} 的防盜鎖擋下來了！`); sfx('bad'); quip('lock'); await sleep(1800); return false; }
   const g = swapGifts(p, t, true);
   p.stats.steals++;
+  quip('steal1', 'steal2', 'steal3');
   setStatus(`${how}：${p.name} 拿走了 ${t.name} 的${giftText(g)}！身價漲到 ${giftPrice(g)} 幣`);
   await sleep(2200);
   return true;
@@ -1173,7 +1241,7 @@ async function stealFrom(p, t, how) {
 
 async function giftTile(p) {
   if (p.role === 'probation') {
-    showCard({ deck: 'gift', icon: '🎁', title: '禮物仲介', text: `紅包玩家當仲介：免費指定兩個人互換禮物，抽 ${G.brokerFee} 幣` }, p);
+    showCard({ deck: 'gift', icon: '🎁', title: '禮物仲介', text: `紅包玩家當仲介：免費指定兩個人互換禮物，抽 ${G.brokerFee} 幣` }, p); say('host-broker');
     await sleep(1600);
     let cands = giftCands(p);
     if (cands.length < 2) { setStatus('能換的禮物不夠，改領仲介費'); addCoins(p, G.brokerFee); sync(); await sleep(1500); return; }
@@ -1187,19 +1255,32 @@ async function giftTile(p) {
     setStatus(`🤝 ${A.name} 和 ${B.name} 的禮物互換了！${p.name} 抽仲介費 ${G.brokerFee}`);
     await sleep(2200); return;
   }
-  showCard({ deck: 'gift', icon: '🎁', title: '搶禮物', text: '付錢和任何人交換禮物，錢付給被搶的人。禮物每被搶一次就漲價，越早搶越便宜！' }, p);
-  await sleep(1600);
-  const cands = giftCands(p, { afford: true });
-  if (!cands.length) { setStatus('沒有搶得起的禮物…'); await sleep(1600); return; }
-  const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '要搶誰的禮物？', options: cands.map((x) => giftOpt(x, true)).concat([{ v: 'none', label: '先不搶' }]) }, 45000, 'none');
+  showCard({ deck: 'gift', icon: '🎁', title: '搶禮物！', text: '挑一份想要的禮物：付錢直接搶，或不付錢，用 PK 拚輸贏！' }, p); say('host-gift');
+  await sleep(2200);
+  const cands = giftCands(p);
+  if (!cands.length) { addCoins(p, 30); setStatus('大家的禮物都在 🛡️ 保護中，改領 30 幣'); await sleep(2000); return; }
+  const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '🎁 你想要誰的禮物？', options: cands.map((x) => giftOpt(x, true)).concat([{ v: 'none', label: '我的就很好，不搶' }]) }, 45000, 'none');
   if (v === 'none') { setStatus('這次先忍住'); await sleep(1200); return; }
-  const t = P(v), g = giftOf(t.pid), price = giftPrice(g);
-  if (blockedByLock(t)) { setStatus(`🔒 ${t.name} 的防盜鎖擋下來了！錢沒有付出去`); sfx('bad'); await sleep(1800); return; }
-  transfer(p, t, price);
+  const t = P(v), price = giftPrice(giftOf(t.pid));
+  setLive(`🎯 ${p.name} 看上了 ${t.name} 的${giftText(giftOf(t.pid))}！`);
+  const how = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: `怎麼搶 ${t.name}？`, options: (p.coins >= price ? [{ v: 'pay', label: `💰 付 ${price} 幣直接搶`, sub: `錢給 ${t.name}` }] : []).concat([{ v: 'pk', label: '⚔️ 用 PK 搶', sub: `贏了免費拿走，輸了賠 ${G.pkStealLoss} 幣${p.coins >= price ? '' : '（你的錢不夠直接搶）'}` }]) }, 30000, p.coins >= price ? 'pay' : 'pk');
+  if (how === 'pk') {
+    const w = await pkFlow(p, t, pickOne(drawPkCards()));
+    if (w === p) await stealFrom(p, t, 'PK 搶到手');
+    else { const a = transfer(p, t, G.pkStealLoss); setStatus(`搶劫失敗！${p.name} 賠 ${t.name} ${a} 幣`); await sleep(2200); }
+    return;
+  }
+  await paySteal(p, t, price);
+}
+// 付錢搶：被防盜鎖擋下來就不收錢
+async function paySteal(p, t, price) {
+  if (blockedByLock(t, p)) { setStatus(`🔒 ${t.name} 的防盜鎖擋下了 ${p.name}！錢沒有付出去`); sfx('bad'); quip('lock'); await sleep(2400); return false; }
+  if (price) transfer(p, t, price);
   const got = swapGifts(p, t, true);
-  p.stats.steals++;
-  setStatus(`💰 ${p.name} 付 ${price} 幣，搶走 ${t.name} 的${giftText(got)}！🛡️ 到他下次擲骰前不會被搶，身價漲到 ${giftPrice(got)} 幣`);
-  await sleep(2400);
+  p.stats.steals++; sync(); quip('steal1', 'steal2', 'steal3');
+  setStatus(`${price ? `💰 ${p.name} 付 ${price} 幣` : `🆓 ${p.name} 免費`}，搶走 ${t.name} 的${giftText(got)}！\n🛡️ 到 ${p.name} 下次擲骰前不會被搶，身價漲到 ${giftPrice(got)} 幣`);
+  await sleep(3000);
+  return true;
 }
 
 // PK 格：抽 3 張遊戲卡（照 game-data.js 的權重，至少 1 張動身體的），發起的人挑一張
@@ -1212,8 +1293,8 @@ function drawPkCards() {
 }
 const gameOpt = (g) => ({ v: g, label: `${def(g).icon} ${def(g).name}`, sub: def(g).desc });
 async function pkTile(p) {
-  showCard({ deck: 'pk', icon: '⚔️', title: 'PK 對決！', text: '指定一個人、決定賭注，再從 3 張遊戲卡挑一個項目！被挑戰的人可以花錢換項目' }, p);
-  await readWait(4500);
+  showCard({ deck: 'pk', icon: '⚔️', title: 'PK 對決！', text: '指定一個人、決定賭注，再從 3 張遊戲卡挑一個項目！被挑戰的人可以花錢換項目' }, p); say('host-pk');
+  await hold();
   const others = boardPlayers().filter((x) => x.pid !== p.pid);
   const t = await pickPlayer(p, '要跟誰 PK？', others);
   if (!t) return;
@@ -1274,7 +1355,7 @@ async function pkTile(p) {
 }
 
 async function peekTile(p) {
-  showCard({ deck: 'peek', icon: '👀', title: '偷看', text: '在你的手機上偷看任一份禮物，別人看不到！' }, p);
+  showCard({ deck: 'peek', icon: '👀', title: '偷看', text: '在你的手機上偷看任一份禮物，別人看不到！' }, p); say('host-peek');
   await sleep(1500);
   const gs = S.gifts.filter((g) => !g.public && g.holder);
   if (!gs.length) { setStatus('所有禮物都公開了，改領 20 幣'); addCoins(p, 20); sync(); await sleep(1500); return; }
@@ -1288,11 +1369,11 @@ function privatePeek(p, g) { sendPrivate(p.pid, { t: 'peek', gift: { id: g.id, t
 
 /* ---------- 命運 ---------- */
 async function fateFlow(p, ctx) {
-  const cards = G.fate.slice().sort(() => Math.random() - 0.5).slice(0, 3);
+  const cards = G.fate.map((c, i) => Object.assign({ vid: `fate-${i}` }, c)).sort(() => Math.random() - 0.5).slice(0, 3);
   const others = boardPlayers().filter((x) => x.pid !== p.pid && x.on);
   const gOn = guestsOnline();
   const chooser = gOn.length ? pickOne(gOn) : others.length ? pickOne(others) : null;
-  showCard({ deck: 'fate', icon: '🔮', title: '命運', text: chooser ? `${chooser.avatar} ${chooser.name}${chooser.role === 'guest' ? '（董事）' : ''}幫你從 3 張牌挑一張` : '自動翻牌', fate: true }, p);
+  showCard({ deck: 'fate', icon: '🔮', title: '命運', text: chooser ? `${chooser.avatar} ${chooser.name}${chooser.role === 'guest' ? '（董事）' : ''}幫你從 3 張牌挑一張` : '自動翻牌', fate: true }, p); say('host-fate');
   await sleep(1200);
   let idx = Math.floor(Math.random() * 3);
   if (chooser) {
@@ -1376,6 +1457,7 @@ async function applyEff(eff, p, ctx) {
   if (eff.solo) {
     const ok = await playSolo(p, eff.solo.game);
     if (ok) p.stats.wins++;
+    if (ok) quip('pass1', 'pass2'); else quip('fail2');
     await applyEff(ok ? eff.solo.pass : eff.solo.fail, p, ctx);
   }
   if (eff.vote) {
@@ -1484,7 +1566,7 @@ function endGame() {
   if (S.phase === 'ceremony' || S.phase === 'privilege' || S.phase === 'ended') return;
   cancelChain();
   S.card = null; S.dice = null; S.priv = null; S.sd = null;
-  S.phase = 'privilege'; S.msg = '首富特權時間！'; sync();
+  S.phase = 'privilege'; S.msg = '首富特權時間！'; sync(); say('host-priv');
   run(privilegeFlow); // 特權結束 → 結算頁面 → 在結算頁面開始搖手機大決戰
 }
 // 搖手機大決戰（壓軸）：在結算頁面按按鈕開始。藝途幣前 3 名搖手機 90 秒，把藝途幣換成現金
@@ -1506,17 +1588,21 @@ async function showdownFlow() {
   const n = (p) => res[p.pid] ?? (live[p.pid] && live[p.pid].n) ?? 0; // 提早結束或斷線：用最後轉播到的次數
   const order = ps.slice().sort((a, b) => n(b) - n(a) || b.coins - a.coins);
   const rows = order.map((p, i) => ({ pid: p.pid, n: n(p), mult: mults[i], coins: p.coins, cash: Math.round(p.coins * mults[i] * B.rate) }));
-  S.sd = { step: 'count', rows }; sync(); sfx('card');
-  await sleep(3500);
-  S.final.bonus = rows;
-  S.sd = { step: 'result', rows }; sync();
-  celebrate({ tier: 1 });
+  // 從最後一名開始，一個一個揭曉現金
+  S.sd = { step: 'reveal', rows, n: rows.length }; sync(); sfx('card'); say('host-sdr');
+  await sleep(2600); await voiceDone(8000);
+  for (let n = rows.length - 1; n >= 0; n--) {
+    S.sd = { step: 'reveal', rows, n };
+    if (!n) S.final.bonus = rows;
+    sync();
+    if (n) { sfx(rows[n].cash ? 'big' : 'bigLose'); await sleep(3000); } else celebrate({ tier: 1 });
+  }
 }
 function renderShowdown() {
   const el = $('showdown'), sd = S.phase === 'ended' ? S.sd : null;
   el.classList.toggle('hidden', !sd);
   if (!sd) { el.dataset.k = ''; el.innerHTML = ''; return; }
-  const key = sd.step + (S.pending ? S.pending.id : '');
+  const key = sd.step + (sd.n ?? '') + (S.pending ? S.pending.id : '');
   if (el.dataset.k === key) return;
   el.dataset.k = key;
   const B = G.bonus, ps = sdPlayers(), mults = sdMults(ps.length), medal = ['🥇', '🥈', '🥉'];
@@ -1529,24 +1615,17 @@ function renderShowdown() {
   } else if (sd.step === 'live') {
     h += `<div class="live-wrap" id="sdLive"></div><button class="btn sm paper" id="sdStop">提早結束</button>`;
   } else {
-    h += `<div class="sd-row">${sd.rows.map((r, i) => `<div class="card sd-p${sd.step === 'result' && !i ? ' win' : ''}" style="animation-delay:${i * 0.15}s">${face(P(r.pid))}<div class="c">${medal[i]} ${r.n} 下</div>${sd.step === 'result' ? `<div class="m">${r.coins} 幣 × ${r.mult}</div><div class="cash">💵 ${r.cash.toLocaleString()} 元</div>` : `<div class="cash">× ${r.mult}</div>`}</div>`).join('')}</div>
-      ${sd.step === 'result' ? '<button class="btn red" id="sdClose" style="font-size:24px;padding:12px 40px">回到結算頁面</button>' : '<div class="sd-sub">現金計算中…</div>'}`;
+    h += `<div class="sd-row">${sd.rows.map((r, i) => {
+      const open = i >= sd.n;
+      return `<div class="card sd-p${open && !i ? ' win' : ''}${open ? '' : ' wait'}" style="animation:${i === sd.n ? 'rvpop .6s cubic-bezier(.2,1.5,.4,1) both' : 'none'}"><div class="md">${medal[i]}</div>${face(P(r.pid))}<div class="c">搖了 ${r.n} 下</div>${open ? `<div class="m">${r.coins} 幣 × ${r.mult} 倍</div><div class="cash">${r.cash ? `💵 ${r.cash.toLocaleString()} 元` : '😭 0 元'}</div>` : '<div class="m">現金</div><div class="cash">？？？</div>'}</div>`;
+    }).join('')}</div>${sd.n === 0 ? '<button class="btn red" id="sdClose" style="font-size:clamp(22px,2vw,36px);padding:14px 46px">看今晚總結 ➜</button>' : `<div class="sd-sub">${sd.n === sd.rows.length ? '結果出爐，從最後一名開始揭曉……' : `接下來是第 ${sd.n} 名……`}</div>`}`;
   }
   el.innerHTML = h;
   if ($('sdStop')) $('sdStop').onclick = () => resolvePending();
-  if ($('sdClose')) $('sdClose').onclick = () => { S.sd = null; sync(); };
+  if ($('sdClose')) $('sdClose').onclick = closeShowdown;
   paintLive();
 }
-// 結算頁面上的大決戰區塊：還沒比 → 開始按鈕；比完 → 現金結果
-function renderFinBonus() {
-  const el = $('finBonus'); if (!el) return;
-  const rows = (S.final && S.final.bonus) || [], ps = sdPlayers();
-  if (ps.length < 2) { el.innerHTML = ''; return; }
-  el.innerHTML = rows.length
-    ? `<h3>📱 搖手機大決戰・現金獎</h3><div class="finrow">${rows.map((r, i) => { const p = P(r.pid); return p ? `<div class="card finbox"><div class="t">${['🥇', '🥈', '🥉'][i]} 搖了 ${r.n} 下・×${r.mult}</div><div class="w">${p.avatar} ${esc(p.name)}</div><div class="w" style="color:var(--red)">💵 ${r.cash.toLocaleString()} 元</div><div class="d">${r.coins} 藝途幣 × ${r.mult}</div></div>` : ''; }).join('')}</div>`
-    : `<h3>📱 壓軸：搖手機大決戰</h3><div class="sd-sub" style="font-size:20px">${ps.map((p) => `${p.avatar} ${esc(p.name)}（${p.coins} 幣）`).join('　vs　')}</div><button class="btn red" id="sdStart" style="font-size:28px;padding:14px 48px">開始大決戰！</button>`;
-  if ($('sdStart')) $('sdStart').onclick = startShowdown;
-}
+function closeShowdown() { S.sd = null; finGo(finFrames().length - 1); }
 // 首富特權：第 1 名先選，選完（或決定不換）就定案，後面的人不能再動他的禮物
 async function privilegeFlow() {
   const ranked = boardPlayers().slice().sort((a, b) => b.coins - a.coins);
@@ -1585,6 +1664,7 @@ function finalize() {
     topHolder: g1 ? g1.holder : null,
     bettors: guests().filter((g) => g1 && g.bet && g.bet === g1.holder).map((g) => g.pid),
     bonus: [],
+    tipKing: (() => { const g = guests().slice().sort((a, b) => (b.tipped || 0) - (a.tipped || 0))[0]; return g && g.tipped ? g.pid : null; })(),
     prophets: (S.prophets || []).filter((x) => P(x)),
     awards: [
       { t: '小遊戲之王', pid: maxBy((p) => p.stats.wins), d: '小遊戲和 PK 贏最多次' },
@@ -1592,8 +1672,9 @@ function finalize() {
       { t: '最衰同事', pid: maxBy((p) => p.stats.bad), d: '踩到最多麻煩事' },
     ].filter((a) => a.pid),
   };
-  S.phase = 'ended'; S.card = null; S.pending = null; S.sd = null;
-  sync(); sfx('fanfare');
+  S.phase = 'ended'; S.card = null; S.pending = null; S.sd = null; S.read = null;
+  $('final').dataset.k = '';
+  finGo(0); sfx('fanfare');
 }
 
 /* ================= 畫面 ================= */
@@ -1627,7 +1708,7 @@ function render() {
   $('lobby').classList.toggle('hidden', S.phase !== 'lobby');
   $('final').classList.toggle('hidden', S.phase !== 'ended');
   renderLobby(); renderNet();
-  if (S.phase === 'ended') { renderFinal(); renderFinBonus(); }
+  if (S.phase === 'ended') renderFinal();
   renderShowdown();
   $('roundTxt').textContent = S.phase === 'privilege' ? '👑 首富特權' : `第 ${S.round} / ${S.maxRounds} 輪${S.round === S.maxRounds && inGame() ? '・最後一輪！' : ''}`;
   const cp = P(curPid());
@@ -1638,6 +1719,7 @@ function render() {
   $('msg').textContent = S.msg || '';
   renderCard(); renderLB(); renderTokens(); renderCeremony();
   $('cRoll').disabled = S.phase !== 'roll';
+  document.body.classList.toggle('focus', inGame() && !!S.card && S.phase !== 'privilege');
   document.querySelectorAll('.tile.here').forEach((e) => e.classList.remove('here'));
   if (cp && inGame()) $('tile' + cp.pos).classList.add('here');
 }
@@ -1707,7 +1789,7 @@ function renderCard() {
   const c = S.card;
   if (!c || !inGame()) { cv.classList.add('hidden'); cv.dataset.key = ''; return; }
   const owner = P(c.pid);
-  const key = c.title + c.pid + c.tile;
+  const key = c.deck + c.title + c.pid + c.tile;
   if (cv.dataset.key !== key) { cv.classList.add('hidden'); void cv.offsetWidth; cv.dataset.key = key; }
   const pk = S.pending && ['game', 'realpk'].includes(S.pending.kind);
   cv.className = `cardview d-${c.deck}${pk ? ' bcast' : ''}`;
@@ -1715,13 +1797,15 @@ function renderCard() {
   let h = pk
     ? `<div class="bc-title">${c.icon} ${esc(c.title)}</div>`
     : `${label || c.cat ? `<span class="deck">${esc(c.cat && c.deck !== 'chance' && c.deck !== 'fate' ? c.cat : label)}</span>` : ''}
-    <div class="cic">${c.icon}</div><h2>${esc(c.title)}</h2>${c.text ? `<p>${esc(c.text)}</p>` : ''}`;
+    <div class="cic">${c.icon}</div><h2>${esc(c.title)}</h2>${c.text ? `<p>${esc(c.text).replace(/\n/g, '<br>')}</p>` : ''}`;
+  if (c.rows) h += resultRows(c.rows);
   if (c.live && !(S.pending && S.pending.kind === 'realpk')) h += `<div class="live">${esc(c.live)}</div>`;
   if (c.status) h += `<div class="status">${esc(c.status).replace(/\n/g, '<br>')}</div>`;
-  if (S.read && !S.pending) { const left = S.read.ms - (Date.now() - S.read.from); h += `<div class="readbar"><i style="animation-duration:${S.read.ms}ms;animation-delay:${left - S.read.ms}ms"></i></div><div class="readhint">看完了？${owner ? esc(owner.name) + ' 在手機按「繼續」' : '按 Enter 繼續'}</div>`; }
+  if (S.read && !S.pending) h += `<button class="btn go" id="rdGo">繼續 ➜</button><div class="readhint">${owner ? `${owner.avatar} ${esc(owner.name)}，看完在手機按「繼續」` : ''}（電腦：空白鍵）</div>`;
   if (S.pending) h += pendingHTML(S.pending);
-  if (owner) h += `<div class="owner">${owner.avatar} ${esc(owner.name)} 停在「${esc(c.tile)}」</div>`;
+  if (owner && !c.rows) h += `<div class="owner">${owner.avatar} ${esc(owner.name)} 停在「${esc(c.tile)}」</div>`;
   cv.innerHTML = h;
+  if ($('rdGo')) $('rdGo').onclick = () => { if (skipFn) skipFn(); };
   cv.querySelectorAll('[data-v]').forEach((b) => b.onclick = () => resolvePending(b.dataset.v === '__end' ? null : b.dataset.v));
   paintLive();
   tickTimers();
@@ -1740,20 +1824,24 @@ function tickTimers() {
 function renderLB() {
   const list = boardPlayers().slice().sort((a, b) => b.coins - a.coins);
   const cp = curPid();
-  $('lb').classList.toggle('two', list.length > 7);
+  const gs = guests().slice().sort((a, b) => (b.tipped || 0) - (a.tipped || 0));
+  $('lb').classList.toggle('two', list.length + gs.length > 7);
   $('lb').innerHTML = list.map((p, i) => {
     const g = giftOf(p.pid);
     const gift = p.role === 'probation' ? '<span class="gtag rp">🧧 紅包</span>'
-      : g ? `<span class="gtag t${g.tier}">🎁 ${esc(giftText(g))}・${giftPrice(g)}${guarded(g) ? ' 🛡️' : ''}</span>` : '';
+      : g ? `<span class="gtag t${g.tier}">🎁 ${esc(list.length + gs.length > 7 ? tierName(g) : giftText(g))}・${giftPrice(g)}${guarded(g) ? ' 🛡️' : ''}</span>` : '';
     const fl = rowFlash[p.pid] && rowFlash[p.pid].until > Date.now() ? ' ' + rowFlash[p.pid].dir : '';
     return `<div class="row${p.pid === cp && inGame() ? ' cur' : ''}${fl}" id="row_${p.pid}">
       <span class="rk">${i + 1}</span>${avatarHTML(p)}
       <div style="min-width:0"><div class="nm">${esc(p.name)}</div>
       <div class="meta">${gift}${p.items.length ? `🎒×${p.items.length}` : ''}${p.on ? '' : ' 📴'}</div></div>
       <span class="co">${p.coins}</span></div>`;
-  }).join('');
-  const gs = guests();
-  $('guestsLine').innerHTML = gs.length ? `🏛️ 董事會：${gs.map((g) => `${g.avatar}${esc(g.name)}${g.on ? '' : '📴'}`).join('　')}` : '';
+  }).join('') + (gs.length ? `<div class="lbh">🏛️ 董事會・打賞榜</div><div class="gsgrid${gs.length > 3 ? ' tight' : ''}">` + gs.map((p, i) => {
+    const b = p.bet && P(p.bet);
+    return `<div class="row guest"><span class="rk">${i + 1}</span>${avatarHTML(p)}
+      <div style="min-width:0"><div class="nm">${esc(p.name)}</div><div class="meta">${b ? `🔮 押 ${b.avatar} ${esc(b.name)}` : '🔮 還沒押寶'}${p.on ? '' : ' 📴'}</div></div>
+      <span class="co">💸${p.tipped || 0}</span></div>`;
+  }).join('') + '</div>' : '');
 }
 const rowFlash = {};
 function bumpRow(pid, n) {
@@ -1810,6 +1898,9 @@ function tipBanner(from, to, n) {
   const k = from.pid + '>' + to.pid;
   let b = tipBars[k];
   if (!b) {
+    // 最多同時 3 條，不然很多人一起按會把整個畫面蓋住；先收掉最舊的
+    const ks = Object.keys(tipBars);
+    if (ks.length >= 3) { const o = tipBars[ks[0]]; clearTimeout(o.t); o.el.remove(); delete tipBars[ks[0]]; }
     b = tipBars[k] = { el: document.createElement('div'), n: 0 };
     b.el.className = 'tipbar';
     $('tipbars').appendChild(b.el);
@@ -1819,6 +1910,14 @@ function tipBanner(from, to, n) {
   b.el.innerHTML = `${avatarHTML(from)}<span>${esc(from.name)}</span><em>${n ? '打賞' : '幫'}</em>${avatarHTML(to)}<span>${esc(to.name)}</span><b>${n ? '+' + b.n : '加油！'}</b>`;
   clearTimeout(b.t);
   b.t = setTimeout(() => { b.el.classList.add('out'); delete tipBars[k]; setTimeout(() => b.el.remove(), 400); }, 2600);
+}
+// 「小美 拿到一個道具・PK 安慰獎」橫幅
+function itemBanner(p, why) {
+  const el = document.createElement('div');
+  el.className = 'tipbar item';
+  el.innerHTML = `${avatarHTML(p)}<span>${esc(p.name)}</span><em>拿到道具</em><span>🎒</span><small>${why}</small>`;
+  $('tipbars').appendChild(el);
+  setTimeout(() => { el.classList.add('out'); setTimeout(() => el.remove(), 400); }, 2800);
 }
 function spawnHeart() {
   const h = document.createElement('div');
@@ -1855,7 +1954,7 @@ function renderLobby() {
   if (S.phase !== 'lobby') return;
   const ps = Object.values(S.players);
   const cnt = (r) => ps.filter((p) => p.role === r).length;
-  $('counts').textContent = `正式員工 ${cnt('staff')}・試用期 ${cnt('probation')}・外賓 ${cnt('guest')}`;
+  $('counts').textContent = `正式員工 ${cnt('staff')}・新鮮的肝/新進 ${cnt('probation')}・外賓 ${cnt('guest')}`;
   $('joined').innerHTML = ps.map((p) => `<div class="chip" data-pid="${p.pid}">${avatarHTML(p)}<span>${esc(p.name)}</span><span style="font-size:11px;color:var(--muted)">${G.roles[p.role].name}</span><span class="x" data-x="${p.pid}">×</span></div>`).join('');
   $('joined').querySelectorAll('.chip').forEach((c) => c.onclick = (e) => {
     const p = P(c.dataset.pid);
@@ -1987,7 +2086,7 @@ function buildCeremony() {
   if (C.step === 'intro') {
     t = '🎁 開場抽獎典禮';
     s = '先搖手機搶順序，再輪流上台挑禮物盒、當場拆開！';
-    b = boxesHTML() + `<div class="cer-sub">共 ${C.boxes.length} 份禮物・${staffN} 位正式員工挑盒子${probN ? `・${probN} 位試用期拆紅包` : ''}</div>`;
+    b = boxesHTML() + `<div class="cer-sub">共 ${C.boxes.length} 份禮物・${staffN} 位正式員工挑盒子${probN ? `・${probN} 位新進拆紅包` : ''}</div>`;
   } else if (C.step === 'shake') {
     t = '📱 搖手機搶順序！';
     s = pd && pd.go ? '用力搖！搖最多下的人先挑禮物' : '手機上按「我準備好了」，倒數完用力搖 10 秒';
@@ -1997,7 +2096,7 @@ function buildCeremony() {
     t = '🏆 抽獎順序出爐！';
     s = '搖最多下的人先挑禮物盒（之後擲骰子也照這個順序）';
     const max = Math.max(20, ...C.shake.map((x) => x.n));
-    b = `<div class="srace">${C.shake.map((x, i) => { const p = P(x.pid); return p ? `<div class="srow${i === 0 ? ' first' : ''}" style="--c:${p.color};animation:pop .4s ease ${i * 0.12}s both"><span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${avatarHTML(p)}<span class="nm">${esc(p.name)}<small>${p.role === 'probation' ? '試用期・拆紅包' : p.role === 'staff' ? '挑禮物盒' : ''}</small></span><span class="bar"><i style="width:${x.n / max * 100}%"></i></span><span class="n">${x.n}</span></div>` : ''; }).join('')}</div>`;
+    b = `<div class="srace">${C.shake.map((x, i) => { const p = P(x.pid); return p ? `<div class="srow${i === 0 ? ' first' : ''}" style="--c:${p.color};animation:pop .4s ease ${i * 0.12}s both"><span class="rk">${['🥇', '🥈', '🥉'][i] || i + 1}</span>${avatarHTML(p)}<span class="nm">${esc(p.name)}<small>${p.role === 'probation' ? '新進・拆紅包' : p.role === 'staff' ? '挑禮物盒' : ''}</small></span><span class="bar"><i style="width:${x.n / max * 100}%"></i></span><span class="n">${x.n}</span></div>` : ''; }).join('')}</div>`;
   } else if (C.step === 'pick') {
     t = cp ? `輪到 ${avatarHTML(cp)} ${esc(cp.name)} 挑盒子！` : '';
     s = '在手機上選一個號碼・盒子裡是什麼等級，打開才知道';
@@ -2008,14 +2107,20 @@ function buildCeremony() {
     s = '用力搖手機！搖越大力，盒子晃越大';
     b = (red ? '<div class="gbox big redenv" id="cerBig">🧧</div>' : bigBox(C.openBox, 'big').replace('class="gbox big"', 'class="gbox big" id="cerBig"'))
       + '<div class="pbar"><i id="cerPow"></i></div>' + orderStrip();
+  } else if (C.step === 'items') {
+    t = '🎒 每人送一個道具！';
+    s = '你拿到哪一種，看自己的手機（別說出來）';
+    b = `<div class="itguide">${Object.values(G.items).map((it, i) => `<div class="card" style="animation-delay:${i * 0.15}s"><div class="ic">${it.icon}</div><div class="nm">${it.name}</div><div class="d">${it.desc}</div><div class="h">👉 ${it.how}</div></div>`).join('')}</div><div class="cer-sub">之後還能拿：挑戰小遊戲過關・PK 輸了的安慰獎・抽機會卡和命運卡</div><button class="btn red gobtn" id="itGo">看懂了，開始擲骰子！</button>`;
   } else if (C.step === 'done') {
     t = '📋 開局戰況';
     s = '拿到普獎的人別灰心，等等踩到 🎁 格就去搶頭獎！';
     const list = (C.shake || []).map((x) => P(x.pid)).filter((p) => p && p.role !== 'guest');
     b = `<div class="dgrid">${list.map((p, i) => { const g = giftOf(p.pid); return `<div class="card dcard" style="animation-delay:${i * 0.1}s">${avatarHTML(p)}<div class="nm">${esc(p.name)}</div>${p.role === 'probation' ? '<span class="gtag rp">🧧 紅包</span><div class="gn">名次決定金額</div>' : g ? `<span class="gtag t${g.tier}">${tierName(g)}</span><div class="gn">${g.public ? esc(g.name) : '內容保密'}</div>` : '<div class="gn">沒有禮物</div>'}</div>`; }).join('')}</div>`;
   }
+  $('cerSkip').classList.toggle('hidden', C.step === 'items' || C.step === 'done');
   $('cerTitle').innerHTML = t; $('cerSub').textContent = s; $('cerBody').innerHTML = b;
   const go = $('cerGo'); if (go) go.onclick = goShake;
+  if ($('itGo')) $('itGo').onclick = () => { if (skipFn) skipFn(); };
   if (C.step === 'shake') paintShake();
   if (C.step === 'open') paintPower();
 }
@@ -2117,23 +2222,23 @@ function buildGuide() {
 
     <div><h3><span class="no">1</span>整場流程</h3>
       <div class="gflow">
-        <div class="card gstep"><div class="ic">🎁</div><div class="t">開場抽獎典禮</div><div class="d">全場搖手機搶順序<br>正式員工輪流挑禮物盒、當場搖開<br>試用期拆紅包</div></div>
+        <div class="card gstep"><div class="ic">🎁</div><div class="t">開場抽獎典禮</div><div class="d">全場搖手機搶順序<br>正式員工輪流挑禮物盒、當場搖開<br>新進拆紅包</div></div>
         <div class="card gstep"><div class="ic">🎲</div><div class="t">擲骰走棋盤</div><div class="d">一共 <b id="guideRounds">${S ? S.maxRounds : G.defaultRounds}</b> 輪，輪到你就在手機擲骰<br>踩到格子才知道發生什麼事</div></div>
         <div class="card gstep"><div class="ic">👑</div><div class="t">首富特權</div><div class="d">藝途幣前 ${G.privilegeTop} 名的正式員工<br>依序免費換一份禮物，選完就定案</div></div>
         <div class="card gstep"><div class="ic">📱</div><div class="t">結算＋搖手機大決戰</div><div class="d">藝途幣前 ${G.bonus.top} 名搖手機 ${G.bonus.secs} 秒<br>把藝途幣換成<b>現金</b><br>搖最多領 ${G.bonus.mult[0]} 倍，最後一名 0 元！</div></div>
-        <div class="card gstep"><div class="ic">🎉</div><div class="t">全場拆禮物</div><div class="d">揭曉每個人最後抱回家的禮物<br>試用期領紅包、頒發各種獎</div></div>
+        <div class="card gstep"><div class="ic">🎉</div><div class="t">全場拆禮物</div><div class="d">揭曉每個人最後抱回家的禮物<br>新進領紅包、頒發各種獎</div></div>
       </div></div>
 
     <div><h3><span class="no">2</span>你是哪一種身分？</h3>
       <div class="groles">
         <div class="card grole"><div class="top bg-red"><span class="ic">🎁</span><div><div class="n">正式員工</div><div class="g">目標：最後抱走最好的禮物</div></div></div>
           <ul>${li('📦', `開場挑一個禮物盒，可能開出<b>頭獎、二獎、三獎或普獎</b>`)}
-            ${li('💸', `踩到 🎁 搶禮物格：付錢跟任何人換禮物<br>頭獎 ${t[1].price}・二獎 ${t[2].price}・三獎 ${t[3].price}・普獎 ${t[4].price} 幣，錢付給被搶的人`)}
+            ${li('💸', `踩到 🎁 搶禮物格：付錢換禮物，或用 <b>PK 免費搶</b>（輸了賠 ${G.pkStealLoss} 幣）<br>頭獎 ${t[1].price}・二獎 ${t[2].price}・三獎 ${t[3].price}・普獎 ${t[4].price} 幣，錢付給被搶的人`)}
             ${li('📈', `每被搶一次<b>漲價 ${Math.round(G.stealRise * 100)}%</b>，越早搶越便宜`)}
             ${li('🛡️', '剛搶到的禮物，到你<b>下次擲骰前</b>不會被搶走')}
             ${li('⚔️', 'PK 時可以<b>賭禮物</b>，贏了直接換')}
             ${li('👑', `最後藝途幣前 ${G.privilegeTop} 名有<b>首富特權</b>，再免費換一次（第 1 名先選，選完定案）`)}</ul></div>
-        <div class="card grole"><div class="top bg-sun"><span class="ic">🧧</span><div><div class="n">試用期</div><div class="g">目標：名次越前面，紅包越大</div></div></div>
+        <div class="card grole"><div class="top bg-sun"><span class="ic">🧧</span><div><div class="n">新鮮的肝/新進</div><div class="g">目標：名次越前面，紅包越大</div></div></div>
           <ul>${li('🏆', `沒有禮物，拿<b>現金紅包</b>，金額看最後名次：<table class="gtbl">${rpRows}</table>`)}
             ${li('🤝', `踩到 🎁 格當<b>禮物仲介</b>：免費讓兩個人互換禮物，自己抽 ${G.brokerFee} 幣`)}
             ${li('⚔️', `PK 一律<b>賭錢</b>（${G.pkStakes.join(' 或 ')} 幣），贏了直接衝名次`)}
@@ -2152,7 +2257,7 @@ function buildGuide() {
       <div class="gtiles">
         ${tile(sp.start.color, sp.start.icon, '起點', `經過領薪水 ${G.salary}<br>剛好停在上面再加 ${G.salary}`)}
         ${tile('sky', '💻', '事件格', '只寫類別（語音導覽、DAINY…）<br>踩到才知道好事壞事')}
-        ${tile(sp.gift.color, sp.gift.icon, sp.gift.name, '付錢跟別人換禮物<br>試用期改當仲介')}
+        ${tile(sp.gift.color, sp.gift.icon, sp.gift.name, '付錢搶，或用 PK 免費搶<br>新進改當仲介')}
         ${tile(sp.pk.color, sp.pk.icon, sp.pk.name, '指定一個人對決<br>賭禮物或賭錢')}
         ${tile(sp.peek.color, sp.peek.icon, sp.peek.name, '偷看一份禮物<br>只有你的手機看得到')}
         ${tile(sp.chance.color, sp.chance.icon, sp.chance.name, '抽一張機會卡<br>大多是好東西')}
@@ -2188,12 +2293,7 @@ function buildGuide() {
 
     <div><h3><span class="no">6</span>道具（每人最多 ${G.maxItems} 個）</h3>
       <div style="font-weight:700;margin:-6px 0 12px">開局每人送 ${G.itemDrop.start} 個・挑戰小遊戲過關送 1 個・PK 輸了也有 1 個安慰獎・機會卡、命運卡也抽得到</div>
-      <div class="gitems">
-        <div class="gitem"><div class="ic">🛡️</div><div class="t">免死金牌</div><div class="d">遇到壞事時抵銷一次</div></div>
-        <div class="gitem"><div class="ic">🔒</div><div class="t">防盜鎖</div><div class="d">有人來搶你的禮物，自動擋下</div></div>
-        <div class="gitem"><div class="ic">👀</div><div class="t">偷看券</div><div class="d">隨時在手機偷看一份禮物</div></div>
-        <div class="gitem"><div class="ic">🦸</div><div class="t">代打卡</div><div class="d">PK 時請任何人替你上場<br>比腕力打不過？找個壯的</div></div>
-      </div></div>
+      <div class="gitems">${Object.values(G.items).map((it) => `<div class="gitem"><div class="ic">${it.icon}</div><div class="t">${it.name}</div><div class="d">${it.desc}<br>👉 ${it.how}</div></div>`).join('')}</div></div>
 
     <div><h3><span class="no">7</span>會玩到的小遊戲</h3>
       <div class="ggames">${games.map((d) => `<div class="ggame"><div class="ic">${d.icon}</div><div class="t">${d.name}</div><span class="k ${d.body ? 'body' : 'ph'}">${d.real ? '真人對決' : d.body ? '動身體' : '手機'}</span></div>`).join('')}</div></div>
@@ -2201,40 +2301,130 @@ function buildGuide() {
     <div class="gend"><button class="btn red" id="toTop" style="font-size:24px;padding:12px 40px">↑ 回到上面掃 QR Code 加入</button></div>`;
 }
 
-/* ---------- 結算畫面 ---------- */
+/* ---------- 結算畫面：一頁一件事，按「下一步」往下走 ---------- */
+function finAwards() {
+  const f = S.final, names = (a) => a.map(P).filter(Boolean).map((p) => `${p.avatar} ${esc(p.name)}`).join('、');
+  const out = [];
+  f.awards.forEach((a) => out.push({ ic: { 小遊戲之王: '🎮', 禮物大盜: '🥷', 最衰同事: '😵' }[a.t] || '🏅', t: a.t, w: names([a.pid]), d: a.d }));
+  if (f.tipKing && P(f.tipKing)) out.push({ ic: '💸', t: '打賞王', w: names([f.tipKing]), d: `一共打賞 ${P(f.tipKing).tipped} 幣` });
+  if ((f.prophets || []).length) out.push({ ic: '🔮', t: '開場神預言', w: names(f.prophets), d: '開場就猜中頭獎在哪一盒' });
+  if (guests().length) out.push({ ic: '🏛️', t: '最強董事', w: names(f.bettors) || '沒有人押中', d: `押中頭獎得主${f.topHolder && P(f.topHolder) ? '：' + esc(P(f.topHolder).name) : ''}` });
+  return out;
+}
+function finFrames() {
+  const f = S.final, rk = f.ranking.map(P).filter(Boolean), fr = [{ k: 'open', s: 0 }];
+  for (let n = Math.min(3, rk.length); n >= 1; n--) fr.push({ k: 'rank', s: 1, n });
+  S.gifts.filter((g) => g.holder && P(g.holder)).sort((a, b) => b.tier - a.tier).forEach((g) => fr.push({ k: 'gift', s: 2, id: g.id }, { k: 'gift', s: 2, id: g.id, open: true }));
+  Object.keys(f.red).filter((x) => P(x)).sort((a, b) => f.red[a] - f.red[b]).forEach((pid) => fr.push({ k: 'red', s: 3, pid }, { k: 'red', s: 3, pid, open: true }));
+  finAwards().forEach((a, n) => fr.push({ k: 'award', s: 4, n }));
+  if (sdPlayers().length > 1) fr.push({ k: 'sd', s: 5 });
+  fr.push({ k: 'all', s: 6 });
+  return fr;
+}
+// 走到第 i 頁。同時記下「已經公布了什麼」，手機照這個顯示，不會搶先爆雷
+function finGo(i) {
+  document.querySelectorAll('.cf').forEach((e) => e.remove());
+  const fr = finFrames();
+  i = Math.max(0, Math.min(fr.length - 1, i));
+  const seen = fr.slice(0, i + 1);
+  S.fin = {
+    i, k: fr[i].k,
+    rank: Math.min(9, ...seen.filter((x) => x.k === 'rank').map((x) => x.n)),
+    gifts: seen.filter((x) => x.k === 'gift' && x.open).map((x) => x.id),
+    red: seen.filter((x) => x.k === 'red' && x.open).map((x) => x.pid),
+    award: seen.some((x) => x.k === 'award') || fr[i].s > 4,
+  };
+  sync();
+  finVoice(fr, i);
+}
+function finVoice(fr, i) {
+  const f = fr[i], first = fr.findIndex((x) => x.k === f.k) === i;
+  if (f.k === 'gift' && !f.open && (S.gifts.find((g) => g.id === f.id) || {}).tier === 1) say('host-top');
+  else if (first && !f.open && { open: 1, gift: 1, red: 1, award: 1, sd: 1, all: 1 }[f.k]) say('host-' + { open: 'final', gift: 'unbox', red: 'red', award: 'award', sd: 'sd', all: 'bye' }[f.k]);
+  else hush();
+}
+function finKey(d) {
+  if (!S.final || !S.fin) return;
+  if (S.sd) { if (d > 0 && S.sd.n === 0) closeShowdown(); return; }
+  if (d > 0 && S.fin.k === 'all') return;
+  if (d > 0 && S.fin.k === 'sd' && !S.final.bonus.length) return startShowdown();
+  finGo(S.fin.i + d);
+}
+function finNextLabel(cur, nx) {
+  if (!nx) return '';
+  if (nx.k === 'rank') return `公布第 ${nx.n} 名`;
+  if (nx.k === 'gift') return nx.open ? '拆開！' : cur.k === 'gift' ? '下一份禮物' : '開始拆禮物';
+  if (nx.k === 'red') return nx.open ? '打開紅包！' : cur.k === 'red' ? '下一個紅包' : '發紅包';
+  if (nx.k === 'award') return cur.k === 'award' ? '下一個獎' : '頒獎';
+  if (nx.k === 'sd') return '壓軸：搖手機大決戰';
+  return '看今晚總結';
+}
 function renderFinal() {
-  const f = S.final; if (!f) return;
-  if ($('final').dataset.seq === String(f.ranking.join())) return;
-  $('final').dataset.seq = f.ranking.join();
-  const rk = f.ranking.map(P).filter(Boolean);
-  const pod = (p, n) => p ? `<div class="pod p${n}">${avatarHTML(p)}<div class="nm">${esc(p.name)}</div><div class="co">${p.coins} 幣</div><div class="block">${n}</div></div>` : '<div class="pod"></div>';
-  const gifts = S.gifts.filter((g) => g.holder).slice().sort((a, b) => b.tier - a.tier);
-  const red = Object.entries(f.red);
-  const bettors = f.bettors.map(P).filter(Boolean);
-  $('final').innerHTML = `<div class="final">
-    <h1 class="title-3d big">藝觸即發・結算！</h1>
-    <div class="podium">${pod(rk[1], 2)}${pod(rk[0], 1)}${pod(rk[2], 3)}</div>
-    <h3>🎁 拆禮物！（點卡片翻開）</h3>
-    <div class="gifts">${gifts.map((g) => { const h = P(g.holder); return `<div class="gcard" data-g="${g.id}"><div class="in">
-      <div class="f"><div class="gi">🎁</div><div style="font-size:22px">${tierName(g)}</div><div class="who">${h.avatar} ${esc(h.name)}</div></div>
-      <div class="b">${photos[g.id] ? `<img src="${photos[g.id]}">` : '<div style="font-size:48px">🎉</div>'}<div class="gn">${esc(g.name)}</div><div class="who">${tierName(g)}・${h.avatar} ${esc(h.name)}</div></div>
-    </div></div>`; }).join('')}</div>
-    <button class="btn sm paper" id="openAll">全部翻開</button>
-    <div id="finBonus"></div>
-    ${red.length ? `<h3>🧧 紅包</h3><div class="finrow">${red.map(([pid, amt]) => { const p = P(pid); return `<div class="card finbox"><div class="t">第 ${f.ranking.indexOf(pid) + 1} 名</div><div class="w">${p.avatar} ${esc(p.name)}</div><div class="w" style="color:var(--red)">${amt} 元</div></div>`; }).join('')}</div>` : ''}
-    <div class="finrow">
-      ${guests().length ? `<div class="card finbox"><div class="t">🏛️ 最強董事</div><div class="w">${bettors.length ? bettors.map((b) => b.avatar + ' ' + esc(b.name)).join('、') : '沒有人押中'}</div><div class="d">押中頭獎得主：${f.topHolder && P(f.topHolder) ? esc(P(f.topHolder).name) : '-'}</div></div>` : ''}
-      ${f.prophets && f.prophets.length ? `<div class="card finbox"><div class="t">🔮 開場神預言</div><div class="w">${f.prophets.map((x) => P(x).avatar + ' ' + esc(P(x).name)).join('、')}</div><div class="d">開場就猜中頭獎在哪一盒</div></div>` : ''}
-      ${f.awards.map((a) => { const p = P(a.pid); return `<div class="card finbox"><div class="t">${a.t}</div><div class="w">${p.avatar} ${esc(p.name)}</div><div class="d">${a.d}</div></div>`; }).join('')}
-    </div>
-    <div class="rest">${rk.slice(3).map((p, i) => `<span>${i + 4}. ${p.avatar} ${esc(p.name)} ${p.coins}</span>`).join('')}</div>
-    <div class="card" style="padding:10px 22px;font-weight:900;font-size:22px">🚕 喝酒不開車，記得叫車回家！</div>
-    <div style="display:flex;gap:12px"><button class="btn" id="againBtn">同一批人再玩一局</button><button class="btn paper" id="newBtn">開新房間</button></div>
-  </div>`;
-  $('final').querySelectorAll('.gcard').forEach((c) => c.onclick = () => { c.classList.toggle('open'); sfx('coin'); });
-  $('openAll').onclick = () => $('final').querySelectorAll('.gcard').forEach((c, i) => setTimeout(() => c.classList.add('open'), i * 400));
-  $('againBtn').onclick = () => { cancelChain(); S.sd = null; S.priv = null; S.phase = 'lobby'; S.final = null; $('final').dataset.seq = ''; sync(); };
-  $('newBtn').onclick = () => { $('final').dataset.seq = ''; newRoom(); };
+  const f = S.final, el = $('final'); if (!f || !S.fin) return;
+  const fr = finFrames(), i = Math.min(S.fin.i, fr.length - 1), c = fr[i], nx = fr[i + 1];
+  const key = i + '/' + fr.length + '/' + (f.bonus || []).length;
+  if (el.dataset.k === key) return;
+  const fresh = el.dataset.k !== '' && el.dataset.k !== undefined; // 重新整理回來時不放煙火
+  el.dataset.k = key;
+  const rk = f.ranking.map(P).filter(Boolean), medal = ['🥇', '🥈', '🥉'];
+  const who = (p) => `<div class="fw">${avatarHTML(p)}<span>${esc(p.name)}</span></div>`;
+  const img = (g, big) => (photos[g.id] ? `<img src="${photos[g.id]}">` : `<div class="noimg">${big ? '🎉' : '🎁'}</div>`);
+  let t = '', b = '';
+  if (c.k === 'open') {
+    t = '';
+    b = `<h1 class="title-3d f0">遊戲結束！</h1><div class="fs">${rk.length} 位玩家、${guests().length} 位董事，${S.maxRounds} 輪廝殺<br>一年份的怨氣，全部結清</div>`;
+  } else if (c.k === 'rank') {
+    t = c.n === 1 ? '🏆 今晚的首富' : `第 ${c.n} 名是……`;
+    b = `<div class="fpod">${[2, 1, 3].filter((n) => rk[n - 1]).map((n) => { const p = rk[n - 1], on = n >= c.n; return `<div class="fp n${n}${n === c.n ? ' new' : ''}">${on ? `${avatarHTML(p)}<div class="nm">${esc(p.name)}</div><div class="co">${p.coins} 幣</div>` : '<div class="qq">？</div>'}<div class="bl">${n}</div></div>`; }).join('')}</div>
+      ${c.n === 1 && rk.length > 3 ? `<div class="frest">${rk.slice(3).map((p, x) => `<span>${x + 4}. ${p.avatar} ${esc(p.name)}　${p.coins}</span>`).join('')}</div>` : ''}`;
+  } else if (c.k === 'gift') {
+    const g = S.gifts.find((x) => x.id === c.id), h = P(g.holder), all = [...new Set(fr.filter((x) => x.k === 'gift').map((x) => x.id))];
+    t = `🎁 拆禮物（${all.indexOf(g.id) + 1} / ${all.length}）`;
+    b = c.open
+      ? `<div class="fgift open t${g.tier}">${img(g, true)}<div class="tr">${tierName(g)}</div><div class="gn">${esc(g.name)}</div>${who(h)}</div>`
+      : `<div class="fgift t${g.tier}"><div class="tr">${tierName(g)}</div>${bigBox('', 'big gfin')}${who(h)}</div>`;
+    b += `<div class="fdots">${all.map((id) => { const x = S.gifts.find((y) => y.id === id), op = S.fin.gifts.includes(id); return `<span class="t${x.tier}${id === g.id ? ' cur' : ''}">${op ? '✓' : tierName(x)}</span>`; }).join('')}</div>`;
+  } else if (c.k === 'red') {
+    const p = P(c.pid);
+    t = '🧧 新鮮的肝紅包';
+    b = `<div class="fgift${c.open ? ' open' : ''} red">${c.open ? `<div class="cash">${f.red[c.pid].toLocaleString()} 元</div><div class="tr">最終第 ${f.ranking.indexOf(c.pid) + 1} 名</div>` : '<div class="env">🧧</div>'}${who(p)}</div>`;
+  } else if (c.k === 'award') {
+    t = '🏅 頒獎典禮';
+    b = `<div class="faw">${finAwards().map((a, n) => (n <= c.n ? `<div class="card${n === c.n ? ' new' : ''}"><div class="ic">${a.ic}</div><div class="t">${a.t}</div><div class="w">${a.w}</div><div class="d">${a.d}</div></div>` : '<div class="card off"><div class="ic">？</div></div>')).join('')}</div>`;
+  } else if (c.k === 'sd') {
+    const ps = sdPlayers(), m = sdMults(ps.length);
+    t = '📱 壓軸：搖手機大決戰';
+    b = f.bonus.length
+      ? `<div class="sd-row">${f.bonus.map((r, n) => { const p = P(r.pid); return p ? `<div class="card sd-p${n ? '' : ' win'}" style="animation:none"><div class="md">${medal[n]}</div>${avatarHTML(p)}<div class="nm">${esc(p.name)}</div><div class="c">搖了 ${r.n} 下</div><div class="cash">${r.cash ? `💵 ${r.cash.toLocaleString()} 元` : '😭 0 元'}</div></div>` : ''; }).join('')}</div>`
+      : `<div class="fs">前 ${ps.length} 名搖手機 ${G.bonus.secs} 秒，把藝途幣換成現金！</div><div class="sd-row">${ps.map((p) => `<div class="card sd-p">${avatarHTML(p)}<div class="nm">${esc(p.name)}</div><div class="c">${p.coins} 幣</div></div>`).join('')}</div><div class="sd-sub">${m.map((x, n) => `${medal[n]} 領 ${x} 倍`).join('　')}</div><button class="btn red" id="sdStart" style="font-size:clamp(28px,3vw,52px);padding:16px 60px">開始大決戰！</button>`;
+  } else {
+    const cash = (pid) => (f.red[pid] || 0) + ((f.bonus.find((r) => r.pid === pid) || {}).cash || 0);
+    t = '🎉 今晚的收穫';
+    b = `<div class="fall">${rk.map((p, n) => { const g = p.role === 'staff' && giftOf(p.pid), y = cash(p.pid); return `<div class="card${n < 3 ? ' top' : ''}"><div class="h"><b>${medal[n] || n + 1}</b>${avatarHTML(p)}<span>${esc(p.name)}</span></div>${g ? `<div class="g">${img(g)}<span><small>${tierName(g)}</small>${esc(g.name)}</span></div>` : ''}${y ? `<div class="y">💵 ${y.toLocaleString()} 元</div>` : ''}</div>`; }).join('')}</div>
+      ${guests().length ? `<div class="fgs">🏛️ 感謝董事會：${guests().map((p) => `<span>${p.avatar} ${esc(p.name)}${p.tipped ? `（打賞 ${p.tipped}）` : ''}</span>`).join('')}</div>` : ''}
+      <div class="fs" style="font-size:clamp(18px,1.7vw,30px)">🚕 喝酒不開車，記得叫車回家！</div>`;
+  }
+  const steps = ['開場', '名次', '拆禮物', '紅包', '頒獎', '大決戰', '總結'].map((n, s) => ({ n, s })).filter((x) => fr.some((y) => y.s === x.s));
+  const sdWait = c.k === 'sd' && !f.bonus.length;
+  el.innerHTML = `<div class="fin">
+    <div class="fsteps">${steps.map((x) => `<span class="${x.s === c.s ? 'on' : x.s < c.s ? 'done' : ''}">${x.n}</span>`).join('<i></i>')}</div>
+    <div class="fbody">${t ? `<h1 class="title-3d ft">${t}</h1>` : ''}${b}</div>
+    <div class="fnav">${i ? '<button class="btn sm paper" id="finBack">← 上一步</button>' : '<span></span>'}
+      ${nx ? `<button class="btn ${sdWait ? 'sm paper' : 'red'}" id="finNext">${sdWait ? '跳過大決戰' : finNextLabel(c, nx) + ' ➜'}</button>` : '<span><button class="btn" id="againBtn">同一批人再玩一局</button> <button class="btn paper" id="newBtn">開新房間</button></span>'}
+      <span class="tip">${nx ? '空白鍵也可以下一步' : ''}</span></div></div>`;
+  if ($('finBack')) $('finBack').onclick = () => finGo(S.fin.i - 1);
+  if ($('finNext')) $('finNext').onclick = () => finGo(S.fin.i + 1);
+  if ($('sdStart')) $('sdStart').onclick = startShowdown;
+  const reset = () => { cancelChain(); S.sd = null; S.priv = null; S.fin = null; S.final = null; el.dataset.k = ''; };
+  if ($('againBtn')) $('againBtn').onclick = () => { reset(); Object.values(S.players).forEach((p) => { p.bet = null; }); S.phase = 'lobby'; sync(); };
+  if ($('newBtn')) $('newBtn').onclick = () => { reset(); newRoom(); };
+  if (!fresh) return;
+  if (c.k === 'rank') { if (c.n === 1) celebrate({ tier: 1 }); else sfx('big'); }
+  else if (c.k === 'gift' && c.open) celebrate({ tier: S.gifts.find((x) => x.id === c.id).tier });
+  else if (c.k === 'red' && c.open) celebrate({ red: true });
+  else if (c.k === 'award') sfx('big');
+  else if (c.k === 'all') celebrate({ tier: 1 });
+  else sfx('card');
 }
 
 /* ---------- 音效 ---------- */
@@ -2266,6 +2456,46 @@ function sfx(k) {
   }
 }
 
+/* ---------- 配音：assets/voice/<id>.mp3，缺檔就安靜跳過 ---------- */
+// 故事、串場：馬上開始，會蓋掉前一句。短評：等串場或上一句短評講完才接著講
+let voiceOn = true, vo = null, voNext = null, voQuiet = [], turnQuip = false, voTimer = null;
+const voCache = {}, voLast = {};
+const VOICE_IDS = Object.entries(G.categories).flatMap(([k, c]) => c.events.map((_, i) => `${k}-${i}`))
+  .concat(G.chance.map((_, i) => `chance-${i}`), G.fate.map((_, i) => `fate-${i}`),
+    'start cer items go item1 item2 gift broker pk peek fate payday last priv final unbox top red award sd sdr bye'.split(' ').map((x) => 'host-' + x),
+    'pass1 pass2 pass3 fail1 fail2 fail3 steal1 steal2 steal3 lock pkw1 pkw2 rich rich2 poor poor2 shield drink'.split(' ').map((x) => 'quip-' + x))
+  .filter((id) => !G.noVoice.includes(id));
+const voiceSrc = (id) => `assets/voice/${id}.mp3?v=${window.APP_VER}`;
+// 開頁就先全部下載好，現場網路慢也不會卡
+async function preloadVoices() {
+  const todo = VOICE_IDS.slice();
+  await Promise.all([0, 1, 2, 3].map(async () => {
+    for (let id; (id = todo.shift());) try { const x = await fetch(voiceSrc(id)); if (x.ok) voCache[id] = URL.createObjectURL(await x.blob()); } catch (e) {}
+  }));
+}
+function voEnd() {
+  vo = null;
+  if (voNext) { const n = voNext; voNext = null; startVoice(n); return; }
+  voQuiet.splice(0).forEach((f) => f());
+}
+function startVoice(id, delay = 0) {
+  const a = new Audio(voCache[id] || voiceSrc(id)), me = vo = { id, a };
+  const end = () => { if (vo === me) voEnd(); };
+  a.onended = a.onerror = end;
+  voTimer = setTimeout(() => { if (vo === me) a.play().catch(end); }, delay);
+}
+function hush() { voNext = null; clearTimeout(voTimer); if (vo) { const a = vo.a; a.onended = a.onerror = null; a.pause(); voEnd(); } }
+function say(id) { hush(); if (voiceOn && VOICE_IDS.includes(id)) startVoice(id, 350); }
+function quip(...ids) {
+  if (!voiceOn) return;
+  turnQuip = true;
+  const k = ids[0], pool = ids.filter((x) => x !== voLast[k]), id = 'quip-' + (voLast[k] = pickOne(pool.length ? pool : ids));
+  if (vo && !/^(host|quip)-/.test(vo.id)) hush();
+  if (vo) voNext = id; else startVoice(id, 150);
+}
+// 等這句講完（最多 ms 毫秒）
+const voiceDone = (ms) => (vo ? Promise.race([new Promise((f) => voQuiet.push(f)), sleep(ms)]).then(() => sleep(0)) : sleep(0));
+
 /* ---------- 啟動 ---------- */
 function newRoom() {
   cancelChain();
@@ -2294,7 +2524,7 @@ function init() {
       box.classList.add('hidden');
       S = saved; S.pending = null; S.sd = null; qrKey = '';
       connect();
-      if (saved.phase === 'ended') toast('已回到結算頁面');
+      if (saved.phase === 'ended') { if (!S.fin) finGo(0); toast('已回到結算頁面'); }
       else if (saved.phase === 'privilege') run(privilegeFlow);
       else if (saved.phase === 'ceremony') { run(finishCeremony); toast('典禮中斷了，剩下的禮物隨機分配'); }
       else if (inProg) { run(startTurn); toast('已恢復上一局，從目前這位玩家重新擲骰'); }
@@ -2316,13 +2546,21 @@ function init() {
   $('cRoll').onclick = () => { if (S.phase === 'roll') run(() => doRoll()); };
   $('cNext').onclick = () => { if (inGame() && S.phase !== 'privilege') forceNext(); };
   $('cSound').onclick = () => { soundOn = !soundOn; $('cSound').textContent = '音效：' + (soundOn ? '開' : '關'); };
+  $('cVoice').onclick = () => { voiceOn = !voiceOn; if (!voiceOn) hush(); $('cVoice').textContent = '配音：' + (voiceOn ? '開' : '關'); };
+  preloadVoices();
   $('cerSkip').onclick = () => { if (confirm('跳過典禮？還沒拆的禮物會直接隨機分配。')) skipCeremony(); };
   $('cEnd').onclick = () => { if (inGame() && S.phase !== 'privilege' && confirm('確定要結束遊戲，進入首富特權和結算嗎？')) endGame(); };
   document.addEventListener('keydown', (e) => {
     if (e.target.tagName === 'INPUT') return;
-    if (e.code === 'Space' && S.phase === 'roll') { e.preventDefault(); run(() => doRoll()); }
-    if (e.code === 'Space' && S.phase === 'ceremony') { e.preventDefault(); goShake(); }
-    if (e.key === 'Enter' && skipFn) { e.preventDefault(); skipFn(); }
+    if (e.code === 'Space' && S.phase === 'roll') { e.preventDefault(); if (!e.repeat) run(() => doRoll()); return; }
+    if (e.code === 'Space' && inGame() && skipFn && S.phase !== 'ceremony') { e.preventDefault(); if (!e.repeat && S.read && Date.now() - S.read.from > 500) skipFn(); return; }
+    if (e.code === 'Space' && S.phase === 'ceremony') { e.preventDefault(); if (S.cer && S.cer.step === 'items') { if (skipFn) skipFn(); } else goShake(); }
+    if (S.phase === 'ended' && !e.repeat) {
+      if (['Space', 'Enter', 'ArrowRight', 'PageDown'].includes(e.code)) { e.preventDefault(); finKey(1); }
+      if (['ArrowLeft', 'PageUp'].includes(e.code)) { e.preventDefault(); finKey(-1); }
+      return;
+    }
+    if (e.key === 'Enter' && skipFn && !e.repeat) { e.preventDefault(); skipFn(); }
     if ((e.key === 'n' || e.key === 'N') && inGame() && S.phase !== 'privilege') forceNext();
   });
   window.addEventListener('resize', renderTokens);
