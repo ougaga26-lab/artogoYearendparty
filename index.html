@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>藝觸即發｜主畫面</title>
-<link rel="stylesheet" href="assets/style.css?v=20261223j">
+<link rel="stylesheet" href="assets/style.css?v=20261223k">
 <style>
   body { overflow: hidden; height: 100vh; }
 
@@ -372,6 +372,9 @@
   .tohelp { display: block; margin: 0 auto 18px; animation: bob 1.4s ease-in-out infinite; }
   .guide { max-width: 1320px; margin: 0 auto; padding: 10px 40px 60px; display: flex; flex-direction: column; gap: 34px; }
   .guide h2.gh { margin: 0; text-align: center; font-size: clamp(36px, 3.6vw, 64px); -webkit-text-stroke-width: 8px; text-shadow: 0 6px 0 var(--ink); }
+  .gvid { position: relative; border: 6px solid var(--ink); border-radius: 26px; overflow: hidden; box-shadow: 0 10px 0 var(--ink); background: var(--ink); aspect-ratio: 16 / 9; }
+  .gvid video { display: block; width: 100%; height: 100%; }
+  .gvid button { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); font-size: clamp(22px, 2.2vw, 38px); padding: 16px 46px; white-space: nowrap; }
   .guide .gsub { text-align: center; font-weight: 900; font-size: 20px; margin-top: 6px; }
   .guide h3 { margin: 0 0 14px; font-size: 28px; font-weight: 900; display: flex; align-items: center; gap: 10px; }
   .guide h3 .no { display: inline-grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; background: var(--ink); color: #fff; font-size: 20px; }
@@ -536,9 +539,9 @@
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="assets/game-data.js?v=20261223j"></script>
-<script src="assets/net.js?v=20261223j"></script>
-<script src="assets/broadcast.js?v=20261223j"></script>
+<script src="assets/game-data.js?v=20261223k"></script>
+<script src="assets/net.js?v=20261223k"></script>
+<script src="assets/broadcast.js?v=20261223k"></script>
 <script>
 const G = window.GAME;
 const N = G.tiles.length;
@@ -811,6 +814,7 @@ function setLive(t) { if (S.card) S.card.live = t; sync(); }
 
 /* ================= 開局 / 回合 ================= */
 function startGame() {
+  if ($('introVid')) $('introVid').pause();
   if (!S.order.length) { toast('還沒有玩家加入喔'); return; }
   cancelChain();
   for (let i = S.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [S.order[i], S.order[j]] = [S.order[j], S.order[i]]; }
@@ -2202,6 +2206,8 @@ function buildGuide() {
   $('guide').innerHTML = `
     <div><h2 class="title-3d gh">📖 遊戲怎麼玩</h2><div class="gsub">開始前花 1 分鐘看完，等等才知道怎麼陰同事 😈</div></div>
 
+    <div class="gvid"><video id="introVid" src="assets/intro.mp4?v=${window.APP_VER}" poster="assets/intro.jpg?v=${window.APP_VER}" preload="metadata" playsinline></video><button class="btn red" id="introBtn">▶ 看 3 分鐘介紹影片</button></div>
+
     <div><h3><span class="no">1</span>整場流程</h3>
       <div class="gflow">
         <div class="card gstep"><div class="ic">🎁</div><div class="t">開場抽獎典禮</div><div class="d">全場搖手機搶順序<br>正式員工輪流挑禮物盒、當場搖開<br>新進拆紅包</div></div>
@@ -2527,6 +2533,11 @@ function init() {
   $('giftBtn').onclick = showGiftSetup;
   $('startBtn').onclick = () => { sfx('join'); startGame(); };
   buildGuide();
+  // 介紹影片：按了才播。播放中收起按鈕、出現控制列
+  const iv = $('introVid');
+  $('introBtn').onclick = () => iv.play().catch(() => {});
+  iv.onplay = () => { iv.controls = true; $('introBtn').classList.add('hidden'); };
+  iv.onended = () => { iv.controls = false; iv.load(); $('introBtn').classList.remove('hidden'); };
   $('toHelp').onclick = () => $('guide').scrollIntoView({ behavior: 'smooth' });
   $('toTop').onclick = () => $('lobby').scrollTo({ top: 0, behavior: 'smooth' });
   $('cRoll').onclick = () => { if (S.phase === 'roll') run(() => doRoll()); };
