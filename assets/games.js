@@ -82,7 +82,7 @@
   // 不再回報進度、不會關掉新遊戲的畫面，計時器也會自己停
   let runNo = 0, ov = null;
   const abort = () => { runNo++; if (ov) { ov.remove(); ov = null; } if (window.Shake) Shake.off(); };
-  function session(emit) {
+  function session(emit, waitGo) {
     abort();
     const me = runNo, alive = () => me === runNo;
     let root = null;
@@ -456,6 +456,10 @@
         o.innerHTML = head(title, desc) + `<div class="mg-body"><button class="tapbtn" id="go" style="background:var(--green);font-size:30px">我準備好了</button><p style="font-weight:700;color:var(--muted);text-align:center">按下去後倒數 3 秒開始<br>iPhone 跳出「動作與方向」請按允許</p></div>`;
         report({ stage: 'play', sensor: 'wait' });
         await new Promise((res) => { const to = setTimeout(res, 20000); o.querySelector('#go').onclick = () => { clearTimeout(to); beepOn(); window.Shake && Shake.ask(); res(); }; });
+        if (waitGo) { // 等對手也準備好，兩支手機同時開始（最多等 22 秒）
+          o.innerHTML = head(title, desc) + '<div class="mg-body"><div class="mg-big">準備好了！</div><p style="font-weight:700;color:var(--muted);text-align:center">等大家都按好，一起開始</p></div>';
+          for (let i = 0; i < 44 && alive() && !waitGo(); i++) { report({ sensor: 'ready', hb: i }); await wait(500); }
+        }
         for (const k of [3, 2, 1]) { o.innerHTML = head(title, desc) + `<div class="mg-count">${k}</div>`; report({ sensor: 'count', count: k }); beep(660, 0.15); vib(80); await wait(1000); }
         beep(1320, 0.3); vib(200);
       },
@@ -463,9 +467,9 @@
       // 金雞獨立：手機握在胸前單腳站，晃太大就出局。分數 = 撐住的秒數（撐滿 60 秒再比誰晃得少）
       async S1(R, variant, goal) {
         const o = overlay();
-        await GAMES.S_ready(o, '🦩 金雞獨立', '手機握在胸前，單腳站好，手機晃太大就出局！');
-        const STEPS = [[0, '單腳站好！', '🦩'], [15, '閉上眼睛！', '🙈'], [30, '另一隻手摸鼻子！', '👃'], [45, '踮腳尖！', '🩰']];
-        const LIMIT = goal || 60, TH = 3.2, GRACE = 2.5; // 單人救援：撐到過關秒數就結束
+        await GAMES.S_ready(o, '🦩 金雞獨立', '手機握在胸前單腳站，晃太大就出局。聽大螢幕喊口令！');
+        const STEPS = [[0, '單腳站好！', '🦩'], [15, '閉上眼睛！', '🙈'], [30, '另一隻手摸鼻子！', '👃'], [45, '踮腳尖！', '🩰']].filter((s) => s[0] < (goal || 60));
+        const LIMIT = goal || 60, TH = 3.2, GRACE = 3.5; // 單人救援：撐到過關秒數就結束
         o.innerHTML = head('🦩 金雞獨立', '手機晃太大就出局') + `<div class="mg-bar"><i></i></div><div class="mg-body">
           <div style="font-size:70px;line-height:1" id="s1i">🦩</div><div class="mg-big" id="s1s">單腳站好！</div>
           <div class="mg-count" style="flex:none;font-size:90px" id="s1t">0.0</div>
@@ -559,7 +563,7 @@
     async play(code, opts = {}) {
       const def = G.games[code];
       const R = rng(opts.seed || 1);
-      const { GAMES, report, flush, countdown, showDone, close, alive, state } = session(opts.onProgress || null);
+      const { GAMES, report, flush, countdown, showDone, close, alive, state } = session(opts.onProgress || null, opts.waitGo || null);
       state.game = code;
       if (!/^S/.test(code)) await countdown(`${def.icon} ${def.name}`, opts.title || def.desc); // 感應遊戲自己有準備畫面
       let score;

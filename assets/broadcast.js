@@ -90,6 +90,7 @@
       }
       case 'S1': {
         if (d.sensor === 'wait') return `<div class="bc-big bc-pulse">🦩 準備中…</div>`;
+        if (d.sensor === 'ready') return `<div class="bc-big">✔ 準備好了</div>`;
         if (d.sensor === 'count' && !d.s1) return `<div class="bc-huge">${d.count}</div>`;
         const pct = Math.min(100, (d.wob || 0) / (d.th || 3.2) * 80);
         const out = d.s1 === 'out' || d.s1 === 'down';
@@ -98,6 +99,7 @@
       }
       case 'S2':
         if (d.sensor === 'wait') return `<div class="bc-big bc-pulse">📱 準備中…</div>`;
+        if (d.sensor === 'ready') return `<div class="bc-big">✔ 準備好了</div>`;
         if (d.sensor === 'count' && d.n == null) return `<div class="bc-huge">${d.count}</div>`;
         return `<div class="bc-huge">${d.n || 0}</div><div class="bc-meter"><i style="width:${Math.min(100, (d.n || 0) / 600 * 100)}%;background:var(--red)"></i></div><div class="bc-mid">${d.last10 ? '🔥 最後 10 秒！' : '搖！搖！搖！'}</div>`;
     }

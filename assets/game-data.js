@@ -1,4 +1,4 @@
-window.APP_VER = '20261223f'; // 每次更新程式都改這個版本號，手機會自動要求重新整理
+window.APP_VER = '20261223j'; // 每次更新程式都改這個版本號，手機會自動要求重新整理
 
 /* =========================================================
    藝觸即發 — 遊戲內容設定檔
@@ -42,36 +42,36 @@ window.GAME = {
   itemDrop: {
     start: 1,          // 開局每人送幾個
     challenge: true,   // 挑戰小遊戲過關就送一個
-    pkLoser: true,     // PK 輸的人拿一個安慰獎
+    pkLoser: true,     // PK 輸的人，身上沒有道具才送一個安慰獎
     fullCoins: 15,     // 口袋滿了改拿多少幣
   },
   defaultRounds: 5,
 
   /* ---------- 禮物 ---------- */
   tiers: {
-    1: { name: '頭獎', price: 150 },
+    1: { name: '頭獎', price: 250 },
     2: { name: '二獎', price: 100 },
     3: { name: '三獎', price: 60 },
     4: { name: '普獎', price: 30 },
   },
   stealRise: 0.5,      // 禮物每被搶一次，價格漲多少（0.5 = 漲 50%），越早搶越便宜
-  // 搖手機大決戰：首富特權結束後，藝途幣前幾名一起搖手機，把藝途幣換成現金（依搖的名次乘倍數）
+  // 搖手機大決戰：拆完禮物後，藝途幣前幾名一起搖手機，把藝途幣換成現金（依搖的名次乘倍數）
   bonus: { top: 3, secs: 90, mult: [2, 1, 0], rate: 1 },   // rate = 1 藝途幣換幾元
   holdSecs: 60, // 事件卡、結果卡等主畫面按「繼續」；沒人按，幾秒後自動往下
   noVoice: ['chance-0', 'chance-2', 'chance-3', 'fate-6', 'boss-3'], // 道具卡：畫面只顯示「神秘道具」，沒有錄故事
-  pkStealLoss: 30,     // 踩到搶禮物格改用 PK 搶，輸了要賠多少
   brokerFee: 30,       // 紅包玩家當禮物仲介的抽成
-  pkCoins: 50,         // PK 有紅包玩家參與時，贏的人拿的錢
-  privilegeTop: 3,     // 結算前首富特權的名額
+  pkCoins: 50,         // PK 格：輸的人付給贏的人多少幣
+
+  // hint＝提示詞：挑盒子、搶禮物時大家都看得到。可以誤導，但不要說謊，也不要透露獎別
   // 示範獎品（測試用）：正式活動前請在大廳「🎁 禮物設定」改成真的禮物
   defaultGifts: [
-    { tier: 1, name: 'iPhone 17 Pro', public: true, icon: '📱' },
-    { tier: 2, name: 'Dyson 吹風機', public: false, icon: '💨' },
-    { tier: 2, name: 'Switch 2 遊戲機', public: false, icon: '🎮' },
-    { tier: 3, name: 'AirPods 4', public: false, icon: '🎧' },
-    { tier: 3, name: '星巴克隨行卡 3,000 元', public: false, icon: '☕' },
-    { tier: 4, name: '全聯禮券 500 元', public: false, icon: '🛒' },
-    { tier: 4, name: '辦公室按摩枕', public: false, icon: '💆' },
+    { tier: 1, name: 'iPhone 17 Pro', hint: '每天都會摸它一百次', public: true, icon: '📱' },
+    { tier: 2, name: 'Dyson 吹風機', hint: '吹了會上癮', public: false, icon: '💨' },
+    { tier: 2, name: 'Switch 2 遊戲機', hint: '週末不想出門', public: false, icon: '🎮' },
+    { tier: 3, name: 'AirPods 4', hint: '戴上就聽不見主管', public: false, icon: '🎧' },
+    { tier: 3, name: '星巴克隨行卡 3,000 元', hint: '早上靠它開機', public: false, icon: '☕' },
+    { tier: 4, name: '全聯禮券 500 元', hint: '媽媽會很開心', public: false, icon: '🛒' },
+    { tier: 4, name: '辦公室按摩枕', hint: '下班後的救贖', public: false, icon: '💆' },
   ],
   // 新進紅包：依最終名次（全部玩家一起排）
   redPacket: [
@@ -205,7 +205,7 @@ window.GAME = {
   /* ---------- 機會卡 ---------- */
   chance: [
     { title: '免死金牌', text: '遇到壞事時亮出來，直接抵銷一次。老闆親簽，效力等同請假條', effect: { item: 'shield' } },
-    { title: '禮物防盜鎖', text: '下次有人要搶你的禮物，自動擋下來。比公司門禁還可靠', effect: { item: 'lock', alt: { coins: 40 } } },
+    { title: '禮物防盜鎖', text: '下次有人要搶你的禮物，可以擋下來。比公司門禁還可靠', effect: { item: 'lock', alt: { coins: 40 } } },
     { title: '偷看券', text: '隨時可以在手機上偷看一份禮物。看完記得裝沒事', effect: { item: 'peek' } },
     { title: '代打卡', text: 'PK 時可以請任何人（同事或外賓都行）替你上場。比腕力打不過？找個壯的！', effect: { item: 'sub' } },
     { title: '神秘交換券', text: '免費跟任一人交換禮物。對方會不會恨你，不在這張卡的保固範圍', effect: { swapPick: true, alt: { coins: 50 } } },
@@ -255,16 +255,14 @@ window.GAME = {
   },
   // PK 格抽遊戲：數字是權重，動身體的（真人、手機感應）比較常出現
   pkGames: { M1: 1, M2: 1, M3: 1, M6: 1, M7: 1, M9: 1, R1: 3, R2: 3, S1: 3, S2: 3 },
-  pkStakes: [50, 100],   // PK 可以選的賭金
   pkSwapCost: 20,        // 發起 PK 的人花錢重抽一組遊戲卡（只能換一次）
   tipChallenge: 10,      // 小遊戲／PK 進行中，每位董事最多打賞每位選手多少
   // 尾牙喝酒：全部都是自願的，不喝也有一樣好的選項
   drink: {
-    perRound: 2,       // 壞事「喝一杯酒抵罰」每人每輪最多幾次
+    perRound: 2,       // 小遊戲沒過，用「喝一杯」讓罰款減半：每人每輪最多幾次
     toastCoins: 20,    // 敬酒：對方乾了，兩人各加多少
     toastDecline: 10,  // 敬酒被婉拒，發起的人還是拿多少（誠意獎）
-    pkBonus: 20,       // PK 加碼賭一口：贏的人額外拿多少
-  },        // 被挑戰的人換項目要付的錢（付給發起的人）
+  },
   // 打字稿：每篇約 200 字，60 秒內照稿打，打對越多字越好（標點、空白不計）
   typingTexts: [
     '王經理您好，感謝您昨天抽空參加提案會議。關於您提到希望主視覺「再大氣一點、但不要太搶眼」的建議，我們已經重新調整了配色與版面，並且依照您的需求把標誌放大了百分之十五。附件是第八版的設計稿，請您過目。若有任何需要修改的地方，歡迎隨時告訴我們，我們會盡快在週五前完成最後的確認。再次感謝您的耐心與支持，祝您週末愉快。',
@@ -279,9 +277,9 @@ window.GAME = {
 
   items: {
     shield: { name: '免死金牌', icon: '🛡️', desc: '壞事直接抵銷，一毛都不用付', how: '踩到壞事時，手機會多一個「🛡️ 用免死金牌」的按鈕，按下去就好' },
-    lock: { name: '防盜鎖', icon: '🔒', desc: '擋下一次別人搶你的禮物', how: '全自動，不用按。有人來搶時它會自己生效' },
+    lock: { name: '防盜鎖', icon: '🔒', desc: '擋下一次別人搶你的禮物', how: '有人來搶時，手機會問你要不要擋。沒選就自動擋' },
     peek: { name: '偷看券', icon: '👀', desc: '偷看任何一份禮物到底是什麼', how: '隨時都能用：在手機的「我的道具」按「使用」' },
-    sub: { name: '代打卡', icon: '🦸', desc: 'PK 找別人替你上場，同事或外賓都行', how: '有人跟你 PK 時，開打前手機會問你要不要用' },
+    sub: { name: '代打卡', icon: '🦸', desc: 'PK 找別人替你上場，同事或外賓都行', how: 'PK 開打前，手機會問你要不要找人代打（現場要有第三個人）' },
   },
   roles: {
     staff: { name: '正式員工', tag: '' },

@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f9c9b5">
 <title>藝觸即發｜手機控制器</title>
-<link rel="stylesheet" href="assets/style.css?v=20261223f">
+<link rel="stylesheet" href="assets/style.css?v=20261223j">
 <style>
   body { min-height: 100svh; padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
   header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -87,11 +87,16 @@
   .boxgrid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 10px; margin-top: 10px; }
   .boxgrid button { border: 3px solid var(--ink); border-radius: 14px; background: var(--red); color: #fff; padding: 10px 4px 8px; font-size: 34px; box-shadow: 0 4px 0 var(--ink); line-height: 1.1; }
   .boxgrid button b { display: block; font-size: 20px; margin-top: 4px; }
+  .boxgrid.hints { grid-template-columns: repeat(2, 1fr); }
+  .boxgrid button small { display: block; font-size: 15px; font-weight: 900; line-height: 1.3; margin-top: 5px; }
   .boxgrid button.on { background: var(--yellow); color: var(--ink); }
   .boxgrid button:disabled { opacity: .45; }
   .boxgrid button:active { transform: translateY(3px); box-shadow: 0 1px 0 var(--ink); }
   .hidden { display: none !important; }
   .shake { animation: shake .4s ease 2; }
+  .callme { position: fixed; inset: 0; z-index: 90; pointer-events: none; display: grid; place-items: center; background: var(--yellow); animation: callme 1.5s linear both; }
+  .callme b { font-size: 40px; }
+  @keyframes callme { 0%, 40%, 80% { opacity: .95; } 20%, 60%, 100% { opacity: 0; } }
 </style>
 </head>
 <body>
@@ -104,10 +109,10 @@
 <div class="cerov hidden" id="cerov"></div>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="assets/game-data.js?v=20261223f"></script>
-<script src="assets/net.js?v=20261223f"></script>
-<script src="assets/games.js?v=20261223f"></script>
-<script src="assets/shake.js?v=20261223f"></script>
+<script src="assets/game-data.js?v=20261223j"></script>
+<script src="assets/net.js?v=20261223j"></script>
+<script src="assets/games.js?v=20261223j"></script>
+<script src="assets/shake.js?v=20261223j"></script>
 <script>
 const G = window.GAME;
 const $ = (id) => document.getElementById(id);
@@ -171,6 +176,14 @@ function send(o, opts) { if (net) net.send(Object.assign({ pid: PID }, o), opts)
 const esc = (s) => String(s == null ? '' : s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const av = (p, cls = '') => `<span class="avatar ${cls}" style="--c:${p.color}">${p.avatar}</span>`;
 const vib = (p) => { try { navigator.vibrate && navigator.vibrate(p); } catch (e) {} };
+// 輪到你了：震動（只有 Android 有）＋叮咚聲＋整個畫面閃三下，iPhone 也看得到
+function callMe() {
+  vib([200, 100, 200]);
+  [784, 1047, 1319].forEach((f, i) => setTimeout(() => beep(f, .2, 'triangle', .2), i * 130));
+  const o = document.querySelector('.callme'); if (o) o.remove();
+  const d = document.createElement('div'); d.className = 'callme'; d.innerHTML = '<b>👇 換你動手！</b>';
+  document.body.appendChild(d); setTimeout(() => d.remove(), 1500);
+}
 const curPid = () => S.order.length ? S.order[S.turn % S.order.length] : null;
 const P = (pid) => S.players[pid];
 const boardPlayers = () => S.order.map(P).filter(Boolean);
@@ -196,7 +209,7 @@ document.addEventListener('click', keepAwake, { once: true });
 function onPrivate(m) {
   if (m.t === 'item' && G.items[m.item]) {
     const it = G.items[m.item];
-    const why = { start: '🎁 開局禮物：每個人都有一個', challenge: '🎮 挑戰過關的獎勵', pk: '⚔️ PK 輸了，給你一個安慰獎', card: '🃏 你抽到了道具卡' }[m.why] || '🎒 新道具';
+    const why = { start: '🎁 開局禮物：每個人都有一個', challenge: '🎮 挑戰過關的獎勵', pk: '⚔️ PK 輸了，給你一個安慰獎', card: '🃏 你抽到了道具卡', tile: '👀 踩到偷看格，送你一個道具' }[m.why] || '🎒 新道具';
     modal(`<div style="display:inline-block;font-weight:900;background:var(--sun);border:2px solid var(--ink);border-radius:99px;padding:3px 14px">${why}</div><div style="font-size:64px">${it.icon}</div><h2 style="margin-bottom:6px">${it.name}</h2><div style="font-weight:900;font-size:17px">${it.desc}</div>
       <div style="text-align:left;font-weight:700;background:#fff;border:2px solid var(--ink);border-radius:12px;padding:10px 12px;margin:12px 0">👉 怎麼用：${it.how}</div>
       <div style="font-weight:700;font-size:13px;color:var(--muted);margin-bottom:12px">忘記了沒關係，下面「我的道具」隨時看得到。大螢幕不會說你拿到什麼。</div><button class="btn" onclick="closeModal()">知道了</button>`);
@@ -231,7 +244,7 @@ function render() {
   handleCeremony();
   const pd = S.pending;
   const k = pd ? pd.id : S.phase + S.turn;
-  if (k !== lastVib && ((pd && (pd.pid === PID || (pd.players || []).includes(PID) || (me.role === 'guest' && ['vote', 'tip'].includes(pd.kind)))) || (S.phase === 'roll' && curPid() === PID))) vib([200, 100, 200]);
+  if (k !== lastVib && ((pd && (pd.pid === PID || (pd.players || []).includes(PID) || (me.role === 'guest' && ['vote', 'tip'].includes(pd.kind)))) || (S.phase === 'roll' && curPid() === PID))) callMe();
   lastVib = k;
   if (me.role === 'guest') return renderGuest(me);
   app.innerHTML = meCard(me) + `<div class="card action" id="act">${actionHTML(me)}</div>` + itemCard(me) + miniBoard();
@@ -247,7 +260,7 @@ function handleLaunches(me) {
     launched[pd.id] = true;
     if (pd.res && PID in pd.res) return; // 重新整理前就玩完了
     gameId = pd.id;
-    MiniGames.play(pd.game, { seed: pd.seed, variant: pd.variant, title: pd.title, goal: pd.mode === 'solo' && /^S/.test(pd.game) ? G.games[pd.game].pass : null, secs: pd.secs, onProgress: (d) => send({ t: 'prog', id: pd.id, d }, { qos: 0 }) }).then((score) => { gameId = null; send({ t: 'gameResult', id: pd.id, score }); });
+    MiniGames.play(pd.game, { seed: pd.seed, variant: pd.variant, title: pd.title, goal: pd.mode === 'solo' && /^S/.test(pd.game) ? G.games[pd.game].pass : null, secs: pd.secs, waitGo: pd.players.length > 1 ? () => !S.pending || S.pending.id !== pd.id || S.pending.go : null, onProgress: (d) => send({ t: 'prog', id: pd.id, d }, { qos: 0 }) }).then((score) => { gameId = null; send({ t: 'gameResult', id: pd.id, score }); });
   }
   if (pd.kind === 'rush' && pd.players.includes(PID)) {
     launched[pd.id] = true;
@@ -269,7 +282,7 @@ function meCard(me) {
   } else {
     const g = giftOf(PID);
     const gn = S.phase === 'ended' ? null : giftName(g); // 結算時統一看大螢幕
-    gift = g ? `<div class="giftbox"><span class="gi">🎁</span><div>${tierName(g)}${gn ? '・' + esc(gn) : '（內容保密）'}
+    gift = g ? `<div class="giftbox"><span class="gi">🎁</span><div>${tierName(g)}${gn ? '・' + esc(gn) : g.hint ? `「${esc(g.hint)}」` : '（內容保密）'}
       ${S.phase === 'ended' ? '' : `<small>${g.guard === PID ? '🛡️ 保護中：到你下次擲骰前不會被搶・' : ''}被搶 ${g.steals} 次・現在身價 ${Math.round(G.tiers[g.tier].price * Math.pow(1 + G.stealRise, g.steals) / 10) * 10} 幣</small>`}</div></div>` : S.phase === 'ceremony' ? '<div class="giftbox"><span class="gi">🎁</span><div>還沒抽禮物<small>等一下輪到你挑盒子！</small></div></div>' : (inGame() ? '<div class="giftbox"><span class="gi">🎁</span><div>目前沒有禮物</div></div>' : '');
   }
   return `<div class="card">
@@ -282,10 +295,10 @@ function itemCard(me) {
   if (!inGame() || (S.phase === 'ceremony' && !me.items.length)) return '';
   const pd = S.pending, inRescue = pd && pd.kind === 'rescue' && pd.pid === PID;
   const rows = me.items.map((k) => {
-    const it = G.items[k], now = k === 'shield' && inRescue;
-    return `<div class="itrow${now ? ' now' : ''}"><span class="ii">${it.icon}</span><div><b>${it.name}</b><div>${it.desc}</div><small>${now ? '👆 現在就能用！按上面的「用免死金牌」' : '👉 ' + it.how}</small></div>${k === 'peek' ? '<button class="btn sm" data-usepeek>使用</button>' : ''}</div>`;
+    const it = G.items[k], now = (k === 'shield' && inRescue) || (pd && pd.pid === PID && pd.item === k);
+    return `<div class="itrow${now ? ' now' : ''}"><span class="ii">${it.icon}</span><div><b>${it.name}</b><div>${it.desc}</div><small>${now ? '👆 現在就能用！按上面的按鈕選' : '👉 ' + it.how}</small></div>${k === 'peek' ? '<button class="btn sm" data-usepeek>使用</button>' : ''}</div>`;
   }).join('');
-  return `<div class="card"><h2 style="font-size:18px;margin-bottom:8px">🎒 我的道具（${me.items.length}/${G.maxItems}）</h2>${rows || '<div style="font-weight:700;font-size:14px;color:var(--muted)">目前沒有。挑戰小遊戲過關、PK 輸了、抽到卡片都可以拿到。</div>'}</div>`;
+  return `<div class="card"><h2 style="font-size:18px;margin-bottom:8px">🎒 我的道具（${me.items.length}/${G.maxItems}）</h2>${rows || '<div style="font-weight:700;font-size:14px;color:var(--muted)">目前沒有。挑戰小遊戲過關、抽到卡片都可以拿到。</div>'}</div>`;
 }
 
 // 手機只有兩種狀態：輪到你動手（題目＋按鈕），或「看大螢幕」。事件和結果只在大螢幕上
@@ -328,7 +341,7 @@ function actionHTML(me) {
   if (S.phase === 'roll' && curPid() === PID) {
     return `<div class="big">輪到你了！</div><button class="dicebtn" id="rollBtn"><span><span class="ic">🎲</span>擲骰子</span></button><div class="small">也可以搖一搖手機擲骰</div>`;
   }
-  if (S.phase === 'privilege') return lookUp('👑 首富特權進行中');
+
   return lookUp();
 }
 
@@ -456,7 +469,7 @@ function openGift(pd) {
 function cerAction(me) {
   const C = S.cer, pd = S.pending;
   if (!C) return '<div class="big">🎁 開場抽獎典禮</div>';
-  if (pd && pd.kind === 'box' && pd.pid === PID) return `<div class="big">🎁 輪到你挑盒子！</div><div class="small">盒子裡是什麼等級，打開才知道</div><div class="boxgrid">${pd.options.map((o) => `<button data-v="${esc(o.v)}">🎁<b>${esc(o.label)}</b></button>`).join('')}</div>`;
+  if (pd && pd.kind === 'box' && pd.pid === PID) return `<div class="big">🎁 輪到你挑盒子！</div><div class="small">看提示詞猜猜裡面是什麼，獎別打開才知道</div><div class="boxgrid${pd.options.some((o) => o.sub) ? ' hints' : ''}">${pd.options.map((o) => `<button data-v="${esc(o.v)}">🎁<b>${esc(o.label)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>`;
   const cp = C.cur && P(C.cur);
   const msg = { intro: '🎁 開場抽獎典禮要開始了！', shake: '📱 搖手機搶順序！', shakeResult: '🏆 抽獎順序出爐！', pick: cp ? `${esc(cp.name)} 正在挑盒子…` : '', open: cp ? `${esc(cp.name)} 正在${C.openBox ? `打開 #${C.openBox}` : '拆紅包'}…` : '', done: '抽完了，準備開始擲骰子！', items: '🎒 每人送一個道具！你的在下面，看一下怎麼用' }[C.step] || '';
   const my = C.shake ? C.shake.findIndex((x) => x.pid === PID) + 1 : 0;
@@ -472,7 +485,7 @@ function guestCer(me) {
   }
   const mine = C.gbets[PID];
   return `<div class="big">🔮 猜猜頭獎在哪一盒？</div><div class="small">頭獎開出來之前都可以改。猜中的人，結算時會拿到「開場神預言」</div>
-    <div class="boxgrid">${C.boxes.map((b) => `<button data-gb="${b.n}" class="${mine === b.n ? 'on' : ''}" ${b.open ? 'disabled' : ''}>${b.open ? '✓' : '🎁'}<b>#${b.n}</b></button>`).join('')}</div>`;
+    <div class="boxgrid${C.boxes.some((b) => b.hint) ? ' hints' : ''}">${C.boxes.map((b) => `<button data-gb="${b.n}" class="${mine === b.n ? 'on' : ''}" ${b.open ? 'disabled' : ''}>${b.open ? '✓' : '🎁'}<b>#${b.n}</b>${b.hint ? `<small>${esc(b.hint)}</small>` : ''}</button>`).join('')}</div>`;
 }
 
 
@@ -587,7 +600,7 @@ function mc(cmd, extra) { send(Object.assign({ t: 'mc', key: MC, cmd }, extra ||
 function renderMC() {
   const cp = P(curPid());
   const pd = S.pending;
-  const PH = { lobby: '大廳等待中', roll: '等待擲骰', rolling: '擲骰中', moving: '移動中', card: '事件中', result: '結果', ended: '已結束', turn: '換人', privilege: '首富特權', ceremony: '開場抽獎典禮' };
+  const PH = { lobby: '大廳等待中', roll: '等待擲骰', rolling: '擲骰中', moving: '移動中', card: '事件中', result: '結果', ended: '已結束', turn: '換人', ceremony: '開場抽獎典禮' };
   let h = `<div class="card"><h2>🎙️ 主持人控制台</h2>
     <div style="font-weight:900">${PH[S.phase] || S.phase}${cp && inGame() ? `・輪到 ${cp.avatar} ${esc(cp.name)}` : ''}</div>
     <div style="font-weight:700;color:var(--muted);font-size:14px">第 ${S.round}/${S.maxRounds} 輪・${S.order.length} 位玩家</div></div>`;
@@ -609,8 +622,8 @@ function renderMC() {
       ${S.phase === 'ceremony' ? '<button class="btn paper" data-c="cerSkip">跳過典禮</button>' : ''}
       ${S.read ? '<button class="btn" data-c="skip">看完了，繼續</button>' : ''}
       <button class="btn" data-c="roll" ${S.phase !== 'roll' ? 'disabled' : ''}>代擲骰子</button>
-      <button class="btn paper" data-c="next" ${!inGame() || S.phase === 'privilege' ? 'disabled' : ''}>跳到下一位</button>
-      <button class="btn red" data-c="end" ${!inGame() || S.phase === 'privilege' ? 'disabled' : ''}>結束遊戲</button>
+      <button class="btn paper" data-c="next" ${!inGame() ? 'disabled' : ''}>跳到下一位</button>
+      <button class="btn red" data-c="end" ${!inGame() ? 'disabled' : ''}>結束遊戲</button>
     </div></div>`;
   h += `<div class="card"><h2 style="font-size:18px">手動加扣錢</h2>${ranked().map((p) => `
     <div class="adj"><span>${p.avatar} ${esc(p.name)}・${p.coins}</span>
@@ -618,7 +631,7 @@ function renderMC() {
       <button class="btn sm paper" data-adj="${p.pid}" data-n="10">+10</button><button class="btn sm" data-adj="${p.pid}" data-n="50">+50</button></div>`).join('')}</div>`;
   app.innerHTML = h;
   document.querySelectorAll('[data-mv]').forEach((b) => b.onclick = () => { mc('choose', { id: pd.id, v: b.dataset.mv === '__end' ? null : b.dataset.mv }); b.disabled = true; });
-  document.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { if (b.dataset.c === 'cerSkip' && !confirm('跳過典禮？還沒拆的禮物直接隨機分')) return; if (b.dataset.c === 'end' && !confirm('確定結束遊戲，進入首富特權和結算？')) return; mc(b.dataset.c); });
+  document.querySelectorAll('[data-c]').forEach((b) => b.onclick = () => { if (b.dataset.c === 'cerSkip' && !confirm('跳過典禮？還沒拆的禮物直接隨機分')) return; if (b.dataset.c === 'end' && !confirm('確定結束遊戲，開始拆禮物？')) return; mc(b.dataset.c); });
   document.querySelectorAll('[data-adj]').forEach((b) => b.onclick = () => mc('adj', { pid: b.dataset.adj, n: +b.dataset.n }));
 }
 </script>
