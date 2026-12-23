@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f9c9b5">
 <title>藝觸即發｜手機控制器</title>
-<link rel="stylesheet" href="assets/style.css?v=20261223k">
+<link rel="stylesheet" href="assets/style.css?v=20261223l">
 <style>
   body { min-height: 100svh; padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
   header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -109,10 +109,10 @@
 <div class="cerov hidden" id="cerov"></div>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="assets/game-data.js?v=20261223k"></script>
-<script src="assets/net.js?v=20261223k"></script>
-<script src="assets/games.js?v=20261223k"></script>
-<script src="assets/shake.js?v=20261223k"></script>
+<script src="assets/game-data.js?v=20261223l"></script>
+<script src="assets/net.js?v=20261223l"></script>
+<script src="assets/games.js?v=20261223l"></script>
+<script src="assets/shake.js?v=20261223l"></script>
 <script>
 const G = window.GAME;
 const $ = (id) => document.getElementById(id);
@@ -154,10 +154,11 @@ if (!ROOM) {
         S = m.s; lastState = Date.now();
         checkVersion();
         if (!MC && profile && !S.players[PID] && !joinSent) { joinSent = true; send(Object.assign({ t: 'join' }, profile)); setTimeout(() => joinSent = false, 3000); }
-        render();
+        render(); checkMine();
       }
     },
   });
+  setInterval(checkMine, 2000);
   setInterval(() => send({ t: 'ping' }), 8000);
   setInterval(() => { if (tipTaps && S && S.pending && S.pending.kind === 'tip') { send({ t: 'tip', id: S.pending.id, n: tipTaps }); } tipTaps = 0; }, 450);
   setInterval(() => { if (S && S.pending) for (const [to, n] of Object.entries(tip2)) if (n && S.pending.players) send({ t: 'tip2', id: S.pending.id, who: to, n }); tip2 = {}; }, 450);
@@ -206,7 +207,30 @@ document.addEventListener('visibilitychange', comeBack);
 window.addEventListener('pageshow', (e) => { if (e.persisted) comeBack(); });
 document.addEventListener('click', keepAwake, { once: true });
 
+// 我手上的禮物是什麼：只有本人的手機知道。不知道就跟主畫面要（斷線重連也會補）；換到新的會跳出來講一次
+let mineAsk = 0, mineTimer = null;
+const mineKey = () => 'wy26v2_mine_' + ROOM + PID;
+function checkMine() {
+  if (!S || MC) return;
+  if (S.phase === 'lobby' || (S.cer && S.cer.step === 'intro')) { // 新的一場：忘掉上一場看過的
+    if (Object.keys(peeks).length || ls(mineKey())) { peeks = {}; ls('wy26v2_peek_' + ROOM + PID, '{}'); ls(mineKey(), ''); }
+    return;
+  }
+  const g = giftOf(PID);
+  if (!g || S.phase === 'ended') return;
+  const n = giftName(g);
+  if (!n) { if (Date.now() - mineAsk > 1500) { mineAsk = Date.now(); send({ t: 'mine' }); } return; }
+  if (ls(mineKey()) === g.id || !$('modal').classList.contains('hidden') || (S.pending && S.pending.pid === PID)) return;
+  ls(mineKey(), g.id);
+  modal(`<div style="font-size:60px" id="mineM">🎁</div><h2>你的禮物是…</h2><div style="font-weight:900;font-size:16px">${tierName(g)}</div>
+    <div style="font-weight:900;font-size:30px;margin:8px 0 12px;color:var(--red)">${esc(n)}</div>
+    <div style="font-weight:700;font-size:14px;color:var(--muted);margin-bottom:12px">${g.public ? '這一份大家都知道，小心被搶！' : '🤫 只有你看得到，別說出來'}</div><button class="btn" onclick="closeModal()">知道了</button>`);
+  vib([100, 50, 100]);
+  clearTimeout(mineTimer); mineTimer = setTimeout(() => { if (document.getElementById('mineM')) closeModal(); }, 8000);
+}
+
 function onPrivate(m) {
+  if (m.t === 'mine') { peeks[m.gift.id] = m.gift.name; ls('wy26v2_peek_' + ROOM + PID, JSON.stringify(peeks)); render(); checkMine(); return; }
   if (m.t === 'item' && G.items[m.item]) {
     const it = G.items[m.item];
     const why = { start: '🎁 開局禮物：每個人都有一個', challenge: '🎮 挑戰過關的獎勵', pk: '⚔️ PK 輸了，給你一個安慰獎', card: '🃏 你抽到了道具卡', tile: '👀 踩到偷看格，送你一個道具' }[m.why] || '🎒 新道具';
@@ -231,7 +255,7 @@ function onPrivate(m) {
   }
 }
 function modal(html) { $('modal').innerHTML = `<div class="card">${html}</div>`; $('modal').classList.remove('hidden'); }
-function closeModal() { $('modal').classList.add('hidden'); }
+function closeModal() { $('modal').classList.add('hidden'); $('modal').innerHTML = ''; }
 
 /* ================= 畫面 ================= */
 function render() {
@@ -282,7 +306,7 @@ function meCard(me) {
   } else {
     const g = giftOf(PID);
     const gn = S.phase === 'ended' ? null : giftName(g); // 結算時統一看大螢幕
-    gift = g ? `<div class="giftbox"><span class="gi">🎁</span><div>${tierName(g)}${gn ? '・' + esc(gn) : g.hint ? `「${esc(g.hint)}」` : '（內容保密）'}
+    gift = g ? `<div class="giftbox"><span class="gi">🎁</span><div>${tierName(g)}${gn ? '・' + esc(gn) + (g.public ? '' : '<small>🤫 只有你看得到，別說出來</small>') : g.hint ? `「${esc(g.hint)}」` : '（內容保密）'}
       ${S.phase === 'ended' ? '' : `<small>${g.guard === PID ? '🛡️ 保護中：到你下次擲骰前不會被搶・' : ''}被搶 ${g.steals} 次・現在身價 ${Math.round(G.tiers[g.tier].price * Math.pow(1 + G.stealRise, g.steals) / 10) * 10} 幣</small>`}</div></div>` : S.phase === 'ceremony' ? '<div class="giftbox"><span class="gi">🎁</span><div>還沒抽禮物<small>等一下輪到你挑盒子！</small></div></div>' : (inGame() ? '<div class="giftbox"><span class="gi">🎁</span><div>目前沒有禮物</div></div>' : '');
   }
   return `<div class="card">
@@ -362,8 +386,9 @@ function bindChoices() {
   });
 }
 function choosePeek() {
-  const gs = S.gifts.filter((g) => !g.public && g.holder);
-  modal(`<h2>👀 用偷看券看哪一份？</h2><div class="opts">${gs.map((g) => { const h = P(g.holder); return `<button class="btn paper" data-peek="${g.id}"><span>${tierName(g)}（${h ? h.avatar + ' ' + esc(h.name) : ''}）</span></button>`; }).join('')}<button class="btn" onclick="closeModal()">取消</button></div>`);
+  const gs = S.gifts.filter((g) => !g.public && g.holder && g.holder !== PID);
+  if (!gs.length) { modal('<h2>現在沒有可以偷看的禮物</h2><button class="btn" onclick="closeModal()">知道了</button>'); return; }
+  modal(`<h2>👀 用偷看券看哪一份？</h2><div class="opts">${gs.map((g) => { const h = P(g.holder); return `<button class="btn paper" data-peek="${g.id}"><span>${tierName(g)}（${h ? h.avatar + ' ' + esc(h.name) : ''}）</span>${g.hint ? `<small>「${esc(g.hint)}」</small>` : ''}</button>`; }).join('')}<button class="btn" onclick="closeModal()">取消</button></div>`);
   document.querySelectorAll('[data-peek]').forEach((b) => b.onclick = () => { send({ t: 'usePeek', gift: b.dataset.peek }); closeModal(); });
 }
 
@@ -471,7 +496,7 @@ function cerAction(me) {
   if (!C) return '<div class="big">🎁 開場抽獎典禮</div>';
   if (pd && pd.kind === 'box' && pd.pid === PID) return `<div class="big">🎁 輪到你挑盒子！</div><div class="small">看提示詞猜猜裡面是什麼，獎別打開才知道</div><div class="boxgrid${pd.options.some((o) => o.sub) ? ' hints' : ''}">${pd.options.map((o) => `<button data-v="${esc(o.v)}">🎁<b>${esc(o.label)}</b>${o.sub ? `<small>${esc(o.sub)}</small>` : ''}</button>`).join('')}</div>`;
   const cp = C.cur && P(C.cur);
-  const msg = { intro: '🎁 開場抽獎典禮要開始了！', shake: '📱 搖手機搶順序！', shakeResult: '🏆 抽獎順序出爐！', pick: cp ? `${esc(cp.name)} 正在挑盒子…` : '', open: cp ? `${esc(cp.name)} 正在${C.openBox ? `打開 #${C.openBox}` : '拆紅包'}…` : '', done: '抽完了，準備開始擲骰子！', items: '🎒 每人送一個道具！你的在下面，看一下怎麼用' }[C.step] || '';
+  const msg = { intro: '🎁 開場抽獎典禮要開始了！', shake: '📱 搖手機搶順序！', shakeResult: '🏆 抽獎順序出爐！', pick: cp ? `${esc(cp.name)} 正在挑盒子…` : '', open: cp ? `${esc(cp.name)} 正在${C.openBox ? `打開 #${C.openBox}` : '拆紅包'}…` : '', done: '📋 看大螢幕，想搶誰先記起來！', items: '🎒 每人送一個道具！你的在下面，看一下怎麼用' }[C.step] || '';
   const my = C.shake ? C.shake.findIndex((x) => x.pid === PID) + 1 : 0;
   const before = C.shake && me.role === 'staff' && !giftOf(PID) ? C.shake.filter((x, i) => i < my - 1 && P(x.pid) && P(x.pid).role === 'staff' && !giftOf(x.pid)).length : 0;
   return `<div class="big">${msg}</div>${my ? `<div class="small">你搖了 ${C.shake[my - 1].n} 下，排第 ${my}${me.role === 'staff' && !giftOf(PID) ? (before ? `・前面還有 ${before} 人` : '・下一個就是你！') : ''}</div>` : ''}<div class="small">請看大螢幕</div>`;

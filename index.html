@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>藝觸即發｜主畫面</title>
-<link rel="stylesheet" href="assets/style.css?v=20261223k">
+<link rel="stylesheet" href="assets/style.css?v=20261223l">
 <style>
   body { overflow: hidden; height: 100vh; }
 
@@ -329,6 +329,10 @@
   .dcard .avatar { width: 58px; height: 58px; font-size: 34px; }
   .dcard .nm { font-size: 20px; margin: 4px 0 6px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .dcard .gtag { font-size: 18px; padding: 1px 10px; }
+  .dgrid.big { gap: 1.6vh 1.2vw; max-width: 1560px; } .dgrid.big .dcard { width: clamp(180px, 16.5vw, 290px); padding: 1.8vh 12px; }
+  .dgrid.big .avatar { width: 7.4vh; height: 7.4vh; font-size: 4.4vh; } .dgrid.big .nm { font-size: clamp(20px, 1.7vw, 32px); } .dgrid.big .gtag { font-size: clamp(18px, 1.5vw, 28px); }
+  .dgrid.big .gh { font-size: clamp(17px, 1.4vw, 26px); line-height: 1.3; margin-top: .8vh; } .dgrid.big .gp { font-size: clamp(14px, 1.05vw, 20px); color: var(--red); margin-top: .5vh; }
+  .dgrid.big .d1 { background: #ffe9a8; }
   .dcard .gn { font-size: 13px; color: var(--muted); margin-top: 4px; min-height: 1.2em; }
   .cer-reveal { position: fixed; inset: 0; z-index: 6; display: grid; place-items: center; background: rgba(31,42,58,.6); overflow: hidden; }
   .rv { position: relative; text-align: center; animation: rvpop .75s cubic-bezier(.2, 1.5, .4, 1) both; }
@@ -539,9 +543,9 @@
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="assets/game-data.js?v=20261223k"></script>
-<script src="assets/net.js?v=20261223k"></script>
-<script src="assets/broadcast.js?v=20261223k"></script>
+<script src="assets/game-data.js?v=20261223l"></script>
+<script src="assets/net.js?v=20261223l"></script>
+<script src="assets/broadcast.js?v=20261223l"></script>
 <script>
 const G = window.GAME;
 const N = G.tiles.length;
@@ -700,6 +704,11 @@ function onMsg(m) {
       const C = S.cer;
       const b = C && C.boxes.find((x) => x.n === (m.n | 0));
       if (S.phase === 'ceremony' && p && p.role === 'guest' && b && !b.open && !C.topOpened) { C.gbets[m.pid] = b.n; sync(); }
+      break;
+    }
+    case 'mine': {
+      const g = p && S.phase !== 'lobby' && giftOf(p.pid);
+      if (g) sendPrivate(p.pid, { t: 'mine', gift: { id: g.id, name: g.name } });
       break;
     }
     case 'usePeek': {
@@ -866,8 +875,6 @@ async function ceremonyFlow() {
   for (const p of ranked.filter((x) => x.role === 'probation')) {
     if (P(p.pid)) await openStep(p, null);
   }
-  C.step = 'done'; C.cur = null; C.openBox = null; sync(); sfx('fanfare');
-  await sleep(8000);
   return finishCeremony();
 }
 async function openStep(p, box) {
@@ -900,9 +907,15 @@ async function finishCeremony() {
   boardPlayers().filter((p) => p.role === 'staff' && !giftOf(p.pid)).forEach((p) => { const g = left.shift(); if (g) g.holder = p.pid; });
   S.prophets = C.prophets || [];
   S.pending = null; S.turn = 0;
+  // 先看清楚誰抽到什麼、要搶誰（停在這頁，主畫面按繼續才往下）。跳過典禮也會看到
+  if (!C.seen && C.step !== 'items') {
+    S.cer = Object.assign({ boxes: [], gbets: {} }, C, { step: 'done', seen: true, cur: null, openBox: null, reveal: null });
+    S.phase = 'ceremony'; sync(); sfx('fanfare'); say('host-do-gifts');
+    await readWait(90000);
+  }
   // 開局道具：大螢幕先介紹 4 種道具怎麼用，手機同時收到自己的那一個（已經在介紹時按跳過就不再發）
   if (G.itemDrop.start && C.step !== 'items') {
-    S.cer = Object.assign({ boxes: [], gbets: {} }, C, { step: 'items', cur: null, reveal: null });
+    S.cer = Object.assign({ boxes: [], gbets: {} }, C, { step: 'items', seen: true, cur: null, reveal: null });
     S.phase = 'ceremony'; sync(); sfx('fanfare'); say('host-items');
     for (let i = 0; i < G.itemDrop.start; i++) boardPlayers().forEach((p) => giveItem(p, null, 'start'));
     sync();
@@ -1101,8 +1114,7 @@ async function rescue(p, card) {
   opts.push({ v: 'show', label: `🎤 上台表演 30 秒：${half}`, sub: '罰款減半・唱歌、才藝都行' }, { v: 'pay', label: `💸 都不要：${full}`, sub: '付全額' });
   const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '沒過關…選一個懲罰！', options: opts }, 40000, 'pay');
   if (v === 'drink') {
-    const d = p.drinks && p.drinks.r === S.round ? p.drinks : (p.drinks = { r: S.round, n: 0 });
-    d.n++;
+    countDrink(p);
     setStatus(`🍺 ${p.name} 選擇喝一杯，罰款減半！`);
     await cheers(`🍺 ${p.name} 乾杯抵罰！`); quip('drink');
     return 'half';
@@ -1119,6 +1131,7 @@ async function rescue(p, card) {
 
 /* ---------- 尾牙喝酒（全部自願） ---------- */
 const drinksLeft = (p) => G.drink.perRound - (p.drinks && p.drinks.r === S.round ? p.drinks.n : 0);
+function countDrink(p) { if (!p.drinks || p.drinks.r !== S.round) p.drinks = { r: S.round, n: 0 }; p.drinks.n++; }
 // 罰款減半：扣錢、付錢、繳稅都砍一半
 function halfEff(e) {
   const h = Object.assign({}, e);
@@ -1363,14 +1376,14 @@ async function peekTile(p) {
     showCard({ deck: 'peek', icon: '👀', title: '偷看', text: '新鮮的肝不用搶禮物，改送你一個道具！' }, p);
     await sleep(1500); setStatus(`${p.name} ${itemTxt(p, 'tile')}`); sfx('coin'); await sleep(2000); return;
   }
-  showCard({ deck: 'peek', icon: '👀', title: '偷看', text: '在你的手機上偷看任一份禮物，別人看不到！' }, p); say('host-peek');
+  showCard({ deck: 'peek', icon: '👀', title: '偷看', text: '在你的手機上，偷看別人的一份禮物是什麼！其他人看不到' }, p); say('host-peek');
   await sleep(1500);
-  const gs = S.gifts.filter((g) => !g.public && g.holder);
-  if (!gs.length) { setStatus('所有禮物都公開了，改領 20 幣'); addCoins(p, 20); sync(); await sleep(1500); return; }
+  const gs = S.gifts.filter((g) => !g.public && g.holder && g.holder !== p.pid);
+  if (!gs.length) { setStatus('沒有可以偷看的禮物，改領 20 幣'); addCoins(p, 20); sync(); await sleep(1500); return; }
   const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '要偷看哪一份？', options: gs.map((g) => { const h = P(g.holder); return { v: g.id, label: `${tierName(g)}（${h.avatar} ${h.name}）`, sub: hintText(g) }; }) }, 40000, pickOne(gs).id);
   const g = S.gifts.find((x) => x.id === v);
   privatePeek(p, g);
-  setStatus(`${p.name} 偷看了 ${P(g.holder).name} 的禮物 👀 看他表情…`);
+  setStatus(`${p.name} 偷看了 ${P(g.holder).name} 的禮物 👀 看表情…`);
   await sleep(2400);
 }
 function privatePeek(p, g) { sendPrivate(p.pid, { t: 'peek', gift: { id: g.id, tier: g.tier, name: g.name, holder: g.holder } }); }
@@ -1485,20 +1498,32 @@ async function applyEff(eff, p, ctx) {
     else { addCoins(p, -d * 10); setStatus(`🎲 ${d} 點…被念了一頓，-${d * 10}`); sfx('bad'); }
     await sleep(2000);
   }
+  // 尾牙格：表演永遠可以拒絕，改喝一杯或付錢
   if (eff.orSing) {
-    const n = eff.orSing.payAll;
-    const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '要發錢，還是唱歌？', options: [{ v: 'pay', label: `💸 付每人 ${n} 幣` }, { v: 'sing', label: '🎤 唱一首歌代替' }] }, 30000, 'pay');
-    if (v === 'sing') {
-      setLive(`🎤 ${p.name} 到點唱機前高歌一曲！`); act('show');
-      await ask({ kind: 'confirm', by: 'player', pid: p.pid, title: '唱完了嗎？', options: [{ v: 'done', label: '唱完了！' }] }, 0);
-      setStatus('👏 掌聲鼓勵！獎金免發'); sfx('fanfare'); act('showend'); await sleep(1400);
-    } else { others.forEach((o) => transfer(p, o, n)); setStatus(`${p.name} 發給每個人 ${n} 幣`); await sleep(1400); }
+    const n = eff.orSing.payAll, h = Math.round(n / 2), opts = [{ v: 'show', label: '🎤 上台表演，不用付錢', sub: '唱歌、才藝都行' }];
+    if (drinksLeft(p) > 0) opts.push({ v: 'drink', label: `🍺 喝一杯：付每人 ${h} 幣`, sub: '減半' });
+    opts.push({ v: 'pay', label: `💸 都不要：付每人 ${n} 幣` });
+    const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '老闆，獎金怎麼發？', options: opts }, 40000, 'pay');
+    if (v === 'show') {
+      await onStage(p); setStatus('👏 掌聲鼓勵！獎金免發'); await sleep(1800);
+    } else {
+      if (v === 'drink') { countDrink(p); await cheers(`🍺 ${p.name} 乾杯！獎金減半`); quip('drink'); }
+      const each = v === 'drink' ? h : n;
+      others.forEach((o) => transfer(p, o, each)); setStatus(`${p.name} 發給每個人 ${each} 幣`); await sleep(1800);
+    }
   }
   if (eff.perform) {
-    setLive(`🎤 ${p.name} 上台表演！`); act('show');
-    await ask({ kind: 'confirm', by: 'player', pid: p.pid, title: '表演完了嗎？', options: [{ v: 'done', label: '表演完了！' }] }, 0);
-    addCoins(p, eff.perform.coins); sync(); sfx('fanfare'); act('showend'); await sleep(2200);
-    await tipPhase(p);
+    const E = eff.perform, opts = [{ v: 'show', label: `🎤 上台表演：+${E.coins} 幣`, sub: '唱歌、才藝都行・董事會還會打賞' }];
+    if (drinksLeft(p) > 0) opts.push({ v: 'drink', label: `🍺 喝一杯：付 ${E.drink} 幣` });
+    opts.push({ v: 'pay', label: `💸 都不要：付 ${E.skip} 幣` });
+    const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '要上台表演嗎？', options: opts }, 40000, 'pay');
+    if (v === 'show') {
+      await onStage(p);
+      addCoins(p, E.coins); sync(); await sleep(2200);
+      await tipPhase(p);
+    } else if (v === 'drink') {
+      countDrink(p); await cheers(`🍺 ${p.name} 乾杯代替表演！`); addCoins(p, -E.drink); sync(); act('drinkpass'); setStatus(`🍺 喝一杯、付 ${E.drink} 幣，表演免了！`); await sleep(1800);
+    } else { addCoins(p, -E.skip); sync(); act('skipshow'); setStatus(`💸 ${p.name} 付 ${E.skip} 幣，表演免了`); await sleep(1800); }
   }
   if (eff.pk) {
     const d = def(eff.pk.game);
@@ -1512,6 +1537,11 @@ async function applyEff(eff, p, ctx) {
   }
 }
 
+async function onStage(p) {
+  setLive(`🎤 ${p.name} 上台表演！大家掌聲鼓勵！`); sfx('fanfare'); act('show');
+  await ask({ kind: 'confirm', by: 'player', pid: p.pid, title: '表演完了嗎？', options: [{ v: 'done', label: '表演完了！' }] }, 180000, 'done');
+  sfx('fanfare'); act('showend');
+}
 async function rushFlow(cfg) {
   const ps = boardPlayers();
   setLive(`⚡ 全場搶按：${cfg.label} 看手機！`); act('rush');
@@ -1965,7 +1995,7 @@ function showGiftSetup() {
   const m = $('modal');
   const draw = () => {
     m.innerHTML = `<div class="card"><h2 style="margin:0 0 6px">🎁 禮物設定</h2>
-      <p style="font-weight:700;margin:0 0 12px">禮物數量要等於正式員工人數。勾「公開」的禮物大家看得到名稱；沒勾的只顯示等級，最後才拆。照片只會出現在大螢幕結算時。<br><b>提示詞</b>（16 字內）：挑盒子和搶禮物時大家都看得到。可以誤導人，但不要說謊，也不要透露獎別。</p>
+      <p style="font-weight:700;margin:0 0 12px">禮物數量要等於正式員工人數。勾「公開」的禮物大家看得到名稱；沒勾的只有拿到的人自己手機看得到，別人只看到等級和提示詞。照片只會出現在大螢幕結算時。<br><b>提示詞</b>（16 字內）：挑盒子和搶禮物時大家都看得到。可以誤導人，但不要說謊，也不要透露獎別。</p>
       <table class="gtable"><tr><th style="width:110px">等級</th><th>名稱</th><th>提示詞</th><th style="width:60px">公開</th><th style="width:150px">照片（選填）</th><th style="width:40px"></th></tr>
       ${rows.map((g, i) => `<tr>
         <td><select data-i="${i}" data-f="tier">${Object.entries(G.tiers).map(([k, t]) => `<option value="${k}" ${+k === +g.tier ? 'selected' : ''}>${t.name}（${t.price}）</option>`).join('')}</select></td>
@@ -2098,10 +2128,10 @@ function buildCeremony() {
     s = '你拿到哪一種，看自己的手機（別說出來）';
     b = `<div class="itguide">${Object.values(G.items).map((it, i) => `<div class="card" style="animation-delay:${i * 0.15}s"><div class="ic">${it.icon}</div><div class="nm">${it.name}</div><div class="d">${it.desc}</div><div class="h">👉 ${it.how}</div></div>`).join('')}</div><div class="cer-sub">之後還能拿：挑戰小遊戲過關・PK 輸了的安慰獎・抽機會卡和命運卡</div><button class="btn red gobtn" id="itGo">看懂了，開始擲骰子！</button>`;
   } else if (C.step === 'done') {
-    t = '📋 開局戰況';
-    s = '拿到普獎的人別灰心，等等踩到 🎁 格就去搶頭獎！';
-    const list = (C.shake || []).map((x) => P(x.pid)).filter((p) => p && p.role !== 'guest');
-    b = `<div class="dgrid">${list.map((p, i) => { const g = giftOf(p.pid); return `<div class="card dcard" style="animation-delay:${i * 0.1}s">${avatarHTML(p)}<div class="nm">${esc(p.name)}</div>${p.role === 'probation' ? '<span class="gtag rp">🧧 紅包</span><div class="gn">名次決定金額</div>' : g ? `<span class="gtag t${g.tier}">${tierName(g)}</span><div class="gn">${g.public ? esc(g.name) : '內容保密'}</div>` : '<div class="gn">沒有禮物</div>'}</div>`; }).join('')}</div>`;
+    t = '📋 大家抽到了什麼？';
+    s = '想搶誰的，先記起來！踩到 🎁 格就能付錢換';
+    const list = boardPlayers().slice().sort((a, b) => { const k = (p) => { const g = giftOf(p.pid); return g ? g.tier : p.role === 'probation' ? 9 : 8; }; return k(a) - k(b); });
+    b = `<div class="dgrid big">${list.map((p, i) => { const g = giftOf(p.pid); return `<div class="card dcard${g ? ' d' + g.tier : ''}" style="animation-delay:${i * 0.1}s">${avatarHTML(p)}<div class="nm">${esc(p.name)}</div>${p.role === 'probation' ? '<span class="gtag rp">🧧 紅包</span><div class="gh">最後名次<br>決定金額</div>' : g ? `<span class="gtag t${g.tier}">${tierName(g)}</span><div class="gh">${g.public ? esc(g.name) : g.hint ? `「${esc(g.hint)}」` : '內容保密'}</div><div class="gp">搶走要 ${giftPrice(g)} 幣</div>` : '<div class="gh">沒有禮物</div>'}</div>`; }).join('')}</div><button class="btn red gobtn" id="itGo">看清楚了，繼續 ➜</button>`;
   }
   $('cerSkip').classList.toggle('hidden', C.step === 'items' || C.step === 'done');
   $('cerTitle').innerHTML = t; $('cerSub').textContent = s; $('cerBody').innerHTML = b;
@@ -2174,7 +2204,7 @@ function revealHTML(r) {
     return `<div class="rv red"><div class="rays"></div><div class="c0"><div class="who">${avatarHTML(p)}${esc(p.name)}</div><div class="lbl">拆開了紅包！</div><div class="tier">🧧 紅包</div><div class="gname">保底 ${Math.min(...amts)} 元</div><div class="note">最後名次越前面越多，最高 ${Math.max(...amts).toLocaleString()} 元</div></div></div>`;
   }
   return `<div class="rv t${r.tier}"><div class="rays"></div><div class="c0"><div class="who">${avatarHTML(p)}${esc(p.name)}</div><div class="lbl">抽到了…</div><div class="tier">${G.tiers[r.tier].name}</div>
-    <div class="gname">${r.name ? esc(r.name) : '？？？'}</div><div class="note">${r.name ? '' : '內容保密，最後拆禮物才揭曉'}${r.tier === 1 ? (r.name ? '' : '・') + '全場都想搶這一份！' : ''}</div></div></div>`;
+    <div class="gname">${r.name ? esc(r.name) : '？？？'}</div><div class="note">${r.name ? '' : '是什麼？只有本人的手機看得到'}${r.tier === 1 ? (r.name ? '' : '・') + '全場都想搶這一份！' : ''}</div></div></div>`;
 }
 function celebrate(r) {
   const n = r.red ? 50 : r.tier === 1 ? 150 : r.tier === 2 ? 70 : 40;
@@ -2221,7 +2251,7 @@ function buildGuide() {
         <div class="card grole"><div class="top bg-red"><span class="ic">🎁</span><div><div class="n">正式員工</div><div class="g">目標：最後抱走最好的禮物</div></div></div>
           <ul>${li('📦', `開場挑一個禮物盒，可能開出<b>頭獎、二獎、三獎或普獎</b>`)}
             ${li('💸', `踩到 🎁 搶禮物格：<b>付錢給對方，兩人禮物直接交換</b><br>頭獎 ${t[1].price}・二獎 ${t[2].price}・三獎 ${t[3].price}・普獎 ${t[4].price} 幣`)}
-            ${li('💡', '獎別看得到，裡面是什麼要<b>猜提示詞</b>')}
+            ${li('💡', '自己的禮物是什麼，<b>只有自己的手機看得到</b>；別人的要<b>猜提示詞</b>')}
             ${li('📈', `每被搶一次<b>漲價 ${Math.round(G.stealRise * 100)}%</b>，越早搶越便宜`)}
             ${li('🛡️', '剛搶到的禮物，到你<b>下次擲骰前</b>不會被搶走')}
             ${li('⚔️', `錢不夠？靠 <b>PK 格</b>賺，贏一場 ${G.pkCoins} 幣`)}
@@ -2247,7 +2277,7 @@ function buildGuide() {
         ${tile('sky', '💻', '事件格', '只寫類別（語音導覽、DAINY…）<br>踩到才知道好事壞事')}
         ${tile(sp.gift.color, sp.gift.icon, sp.gift.name, '付錢給對方，直接交換禮物<br>新進改當仲介')}
         ${tile(sp.pk.color, sp.pk.icon, sp.pk.name, `挑一個人比一場<br>輸的給贏的 ${G.pkCoins} 幣`)}
-        ${tile(sp.peek.color, sp.peek.icon, sp.peek.name, '偷看一份禮物<br>只有你的手機看得到')}
+        ${tile(sp.peek.color, sp.peek.icon, sp.peek.name, '偷看別人的一份禮物<br>只有你的手機看得到')}
         ${tile(sp.chance.color, sp.chance.icon, sp.chance.name, '抽一張機會卡<br>大多是好東西')}
         ${tile(sp.fate.color, sp.fate.icon, sp.fate.name, '外賓幫你挑一張<br>是好是壞看命')}
       </div></div>
@@ -2450,6 +2480,7 @@ const VOICE_IDS = Object.entries(G.categories).flatMap(([k, c]) => c.events.map(
   .concat(G.chance.map((_, i) => `chance-${i}`), G.fate.map((_, i) => `fate-${i}`),
     'start cer items go item1 item2 gift broker pk peek fate payday last final unbox top red award sd sdr bye bal0 bal1 bal2 bal3 balout'.split(' ').map((x) => 'host-' + x),
     'asklock nolock sub usepeek askshield solo show showend pay nosteal broke swapped redraw pkgo toast toastno vote tip rush extra'.split(' ').map((x) => 'host-do-' + x),
+    ['host-do-drinkpass', 'host-do-skipshow', 'host-do-gifts'],
     'pass1 pass2 pass3 fail1 fail2 fail3 steal1 steal2 steal3 lock pkw1 pkw2 rich rich2 poor poor2 shield drink'.split(' ').map((x) => 'quip-' + x))
   .filter((id) => !G.noVoice.includes(id));
 const voiceSrc = (id) => `assets/voice/${id}.mp3?v=${window.APP_VER}`;

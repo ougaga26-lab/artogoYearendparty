@@ -1,4 +1,4 @@
-window.APP_VER = '20261223k'; // 每次更新程式都改這個版本號，手機會自動要求重新整理
+window.APP_VER = '20261223l'; // 每次更新程式都改這個版本號，手機會自動要求重新整理
 
 /* =========================================================
    藝觸即發 — 遊戲內容設定檔
@@ -23,8 +23,8 @@ window.APP_VER = '20261223k'; // 每次更新程式都改這個版本號，手�
      {solo: {game, pass, fail}}  小遊戲，過關／沒過各有效果
      {vote: [{label, coins}, ...]}  外賓董事會投票
      {boss: true}                老闆辦公室擲骰
-     {orSing: {payAll: 10}}      付錢，或改唱一首歌
-     {perform: {coins: 20}}      上台表演，做完加錢＋外賓打賞
+     {orSing: {payAll: 10}}      付錢，或改上台表演／喝一杯減半
+     {perform: {coins: 50, drink: 20, skip: 50}}  上台表演，做完加錢＋外賓打賞；也可以喝一杯付 drink 幣，或都不要付 skip 幣
      {pk: {game, stake}}         選一人 PK，贏的人從輸的人拿錢
      alt: {...}                  紅包玩家（新進）改用這個效果
    bad: true → 壞事，玩家可以用免死金牌或挑戰 rescue 指定的小遊戲解除
@@ -170,8 +170,8 @@ window.GAME = {
       { title: '禮拜五前要好', text: '老闆週四下午路過：「那個……禮拜五前要好喔。」今天就是禮拜四', effect: { coins: -40 }, bad: true, rescue: 'M7', rescueText: '抓準 Deadline' },
     ] },
     party: { name: '尾牙', icon: '🧧', color: 'yellow', events: [
-      { title: '今天你是老闆', text: '今天換你當老闆發獎金！付每位玩家 10 幣，或上台唱一首歌抵掉', effect: { orSing: { payAll: 10 } } },
-      { title: '尾牙表演', text: '你被抽中尾牙表演！上台唱一段，唱完 +20，董事會聽得開心還會打賞', effect: { perform: { coins: 20 } } },
+      { title: '今天你是老闆', text: '今天換你當老闆發獎金！付每位玩家 10 幣。不想付？上台表演，或喝一杯減半', effect: { orSing: { payAll: 10 } } },
+      { title: '尾牙表演', text: '你被抽中尾牙表演！上台 +50，董事會開心還會打賞。不想上台？喝一杯付 20 幣，都不要付 50 幣', effect: { perform: { coins: 50, drink: 20, skip: 50 } } },
       { title: '老闆加碼', text: '老闆喝了兩杯後宣布：「今天排名最後 3 名，每人加 50！」', effect: { bottomBonus: { count: 3, coins: 50 } } },
       { title: '敬酒時間', text: '尾牙怎麼能不敬酒！選一位同事敬他一杯，他乾了你們各 +20；婉拒也沒關係，你拿 +10 誠意獎', effect: { toast: true } },
       { title: '摸到大獎', text: '尾牙摸彩摸到大獎！你的手在發抖，主持人叫了三次你才上台', effect: { coins: 80 } },
@@ -278,7 +278,7 @@ window.GAME = {
   items: {
     shield: { name: '免死金牌', icon: '🛡️', desc: '壞事直接抵銷，一毛都不用付', how: '踩到壞事時，手機會多一個「🛡️ 用免死金牌」的按鈕，按下去就好' },
     lock: { name: '防盜鎖', icon: '🔒', desc: '擋下一次別人搶你的禮物', how: '有人來搶時，手機會問你要不要擋。沒選就自動擋' },
-    peek: { name: '偷看券', icon: '👀', desc: '偷看任何一份禮物到底是什麼', how: '隨時都能用：在手機的「我的道具」按「使用」' },
+    peek: { name: '偷看券', icon: '👀', desc: '偷看別人的一份禮物到底是什麼', how: '隨時都能用：在手機的「我的道具」按「使用」' },
     sub: { name: '代打卡', icon: '🦸', desc: 'PK 找別人替你上場，同事或外賓都行', how: 'PK 開打前，手機會問你要不要找人代打（現場要有第三個人）' },
   },
   roles: {
