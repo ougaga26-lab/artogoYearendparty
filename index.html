@@ -827,7 +827,7 @@ function startGame() {
   if (!S.order.length) { toast('還沒有玩家加入喔'); return; }
   cancelChain();
   for (let i = S.order.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [S.order[i], S.order[j]] = [S.order[j], S.order[i]]; }
-  for (const p of Object.values(S.players)) Object.assign(p, { pos: 0, coins: G.startCoins, items: [], drinks: null, tipped: 0, stats: { wins: 0, bad: 0, steals: 0, laps: 0 } });
+  for (const p of Object.values(S.players)) Object.assign(p, { pos: 0, coins: G.startCoins, items: [], played: [], drinks: null, tipped: 0, stats: { wins: 0, bad: 0, steals: 0, laps: 0 } });
   // 禮物先裝進盒子，開場典禮再一盒一盒拆
   S.gifts = loadGifts().map((g) => Object.assign({}, g, { holder: null, steals: 0, guard: null }));
   const gs = shuffle(S.gifts.slice());
@@ -1021,10 +1021,17 @@ async function moveBy(p, n) {
 
 /* ================= 落腳 ================= */
 function pool(key) { return key === 'chance' || key === 'fate' ? G[key] : G.categories[key].events; }
-function draw(key) {
+// 這張牌會不會讓這個人又玩到同一個挑戰小遊戲（PK 不算，不限制）
+const cardGame = (c) => c.rescue || (c.effect && c.effect.solo && c.effect.solo.game);
+const replays = (p, c) => !!p && (p.played || []).includes(cardGame(c));
+function draw(key, p) {
   const list = pool(key);
   if (!S.decks[key] || !S.decks[key].length) S.decks[key] = list.map((_, i) => i).sort(() => Math.random() - 0.5);
-  const i = S.decks[key].pop();
+  // 從牌堆最上面往下找第一張「不會重複玩」的；牌堆剩的都重複，就把用過的牌洗回來再找
+  const fresh = (d) => { let k = d.length - 1; while (k >= 0 && replays(p, list[d[k]])) k--; return k; };
+  let k = fresh(S.decks[key]);
+  if (k < 0) { const left = S.decks[key]; S.decks[key] = shuffle(list.map((_, i) => i).filter((i) => !left.includes(i))).concat(left); k = fresh(S.decks[key]); }
+  const i = S.decks[key].splice(k < 0 ? S.decks[key].length - 1 : k, 1)[0];
   return Object.assign({ vid: `${key}-${i}` }, list[i]);
 }
 function tileInfo(t) { return t.type === 'event' ? G.categories[t.cat] : G.special[t.type]; }
@@ -1044,7 +1051,7 @@ async function land(p, ctx) {
       await sleep(1200); addCoins(p, G.salary); sync(); await sleep(900); return;
     case 'event': {
       const c = G.categories[t.cat];
-      return resolveCard(Object.assign({}, draw(t.cat), { icon: c.icon, cat: c.name }), p, ctx);
+      return resolveCard(Object.assign({}, draw(t.cat, p), { icon: c.icon, cat: c.name }), p, ctx);
     }
     case 'chance': return resolveCard(Object.assign({ icon: '❓', cat: '機會' }, draw('chance'), { deck: 'chance' }), p, ctx);
     case 'fate': return fateFlow(p, ctx);
@@ -1188,6 +1195,7 @@ const better = (g, a, b) => { if (a == null) return false; if (b == null) return
 const penTxt = (g, pid) => { const d = live[pid]; return g === 'M3' && d && d.wrong && !d.out && d.real != null ? `（實際 ${d.real} 秒＋點錯 ${d.wrong} 次罰 ${d.wrong * 2} 秒）` : ''; };
 async function playSolo(p, game, variant, title) {
   const d = def(game);
+  p.played = (p.played || []).concat(game); // 記下來，之後不再抽到同一個挑戰
   act('solo');
   setLive(`${p.avatar} ${p.name} 挑戰 ${d.icon}${d.name}（${d.better === 'high' ? '≥' : '≤'} ${d.pass}${d.unit} 過關）`);
   const res = await collect({ kind: 'game', mode: 'solo', game, variant, title, seed: 1 + Math.floor(Math.random() * 1e9), players: [p.pid] }, /^(S|M9)/.test(game) ? 150000 : 80000);
@@ -1433,7 +1441,7 @@ function privatePeek(p, g) { sendPrivate(p.pid, { t: 'peek', gift: { id: g.id, t
 async function fateFlow(p, ctx) {
   const gOn = guestsOnline();
   // 沒有外賓在線上，就不出「董事會指定交換」（不能讓玩家自己決定換誰的）
-  const cards = shuffle(G.fate.map((c, i) => Object.assign({ vid: `fate-${i}` }, c)).filter((c) => gOn.length || !c.effect.fateSwap)).slice(0, 3);
+  const cards = shuffle(G.fate.map((c, i) => Object.assign({ vid: `fate-${i}` }, c)).filter((c) => (gOn.length || !c.effect.fateSwap) && !replays(p, c))).slice(0, 3);
   const others = boardPlayers().filter((x) => x.pid !== p.pid && x.on);
   const chooser = gOn.length ? pickOne(gOn) : others.length ? pickOne(others) : null;
   showCard({ deck: 'fate', icon: '🔮', title: '命運', text: chooser ? `${chooser.avatar} ${chooser.name}${chooser.role === 'guest' ? '（董事）' : ''}幫你從 3 張牌挑一張` : '自動翻牌', fate: true }, p); say('host-fate');
