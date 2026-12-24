@@ -33,6 +33,10 @@
   .bc-typed { width: 100%; text-align: left; font-size: .95em; font-weight: 900; border: 2px dashed var(--ink); border-radius: 10px; padding: .25em .6em; white-space: nowrap; overflow: hidden; display: flex; justify-content: flex-end; align-items: center; } .bc-typed i { display: inline-block; width: 2px; height: 1em; background: var(--red); vertical-align: -.15em; margin-left: 2px; }
   .bc-crowd { position: relative; width: min(100%, 15em); aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 12px; background: var(--paper); overflow: hidden; } .bc-crowd span { position: absolute; transform: translate(-50%, -50%); font-size: 1em; line-height: 1; }
   .bc-opts { display: grid; grid-template-columns: 1fr 1fr; gap: .4em; width: min(100%, 11em); } .bc-opts b { border: 3px solid var(--ink); border-radius: 12px; background: #fff; font-size: 2em; line-height: 1.5; } .bc-opts .pick { background: #f6a596; } .bc-opts .ok { background: var(--mint); }
+  .bc-cq { width: 100%; container-type: inline-size; }
+  @container (max-width: 24em) { .bc-find .info { display: flex; flex-wrap: wrap; justify-content: center; align-items: baseline; gap: 0 .6em; } .bc-find .info .bc-huge { font-size: 1.9em; } .bc-find .info .bc-big { font-size: 1.4em; } .bc-find .info br { display: none; } .bc-find { gap: .4em; } .bc-find .sz { font-size: .74em; } }
+  .bc-find { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: .6em 1.4em; width: 100%; } .bc-find .info { min-width: 7em; }
+  .bc-grid { display: grid; gap: .12em; } .bc-grid i { width: 1.45em; height: 1.45em; display: grid; place-items: center; font-style: normal; font-weight: 700; line-height: 1; background: var(--paper); border-radius: .2em; } .bc-grid .no { background: #f6a596; }
   .bc.win { box-shadow: 0 0 0 5px var(--yellow); }
   .bc-pulse { animation: bcp 1s ease-in-out infinite; } @keyframes bcp { 50% { opacity: .35; } }
   `;
@@ -47,14 +51,18 @@
     const def = G.games[game];
     if (d.stage === 'done') {
       const s = d.score;
-      const shown = s == null ? '沒完成' : `${game === 'M9' ? Math.floor(s) : s}${def.unit}`;
+      const shown = s == null ? '沒完成' : game === 'M3' && s >= 99 ? '超過 20 秒沒找到' : `${game === 'M9' ? Math.floor(s) : s}${def.unit}`;
       return `<div class="bc-sub">完成！</div><div class="bc-big">${shown}</div>${extraDone(game, d)}`;
     }
     switch (game) {
       case 'M1': return `<div class="bc-sw"><div style="background:${hsl(d.target)}">目標</div><div style="background:${hsl(d.cur)}">調色中</div></div>
         <div class="bc-meter"><i style="width:${d.sim}%"></i></div><div class="bc-big">${d.sim}%</div><div class="bc-sub">相似度</div>`;
       case 'M2': return `<div class="bc-big">${esc(d.q)} = <span style="color:var(--red)">${esc(d.input) || '?'}</span></div><div class="bc-mid">答對 ${d.score} 題</div>`;
-      case 'M3': return `<div class="bc-big">第 ${d.round} / 3 關</div><div class="bc-dots">${[1, 2, 3].map((i) => `<i class="${i < d.round ? 'on' : ''}"></i>`).join('')}</div><div class="bc-mid">點錯 ${d.wrong || 0} 次</div><div class="bc-sub">找出唯一不一樣的那個字</div>`;
+      case 'M3': {
+        const c = d.cols || 5, bad = d.bad || [];
+        return `<div class="bc-cq"><div class="bc-find"><div class="info"><div class="bc-mid">第 ${d.round} / 3 關</div><div class="bc-big">找「<span style="color:var(--red)">${esc(d.odd)}</span>」</div><div class="bc-huge">${(d.sec || 0).toFixed(1)}</div><div class="bc-sub">秒（含罰秒）</div><div class="bc-mid" style="color:${d.wrong ? 'var(--red)' : 'var(--muted)'}">${d.wrong ? `點錯 ${d.wrong} 次<br>+${d.wrong * 2} 秒` : '點錯一次<br>+2 秒'}</div></div>
+          <div class="sz"><div class="bc-grid" style="grid-template-columns:repeat(${c},1fr);font-size:${(11 / c).toFixed(2)}em">${Array.from({ length: c * c }, (_, i) => `<i class="${bad.includes(i) ? 'no' : ''}">${esc(i === d.oi ? d.odd : d.norm)}</i>`).join('')}</div></div></div></div>`;
+      }
       case 'M4': {
         const doc = [...((G.typingTexts || [])[d.ti] || '')], at = d.at || 0;
         return `<div class="bc-mid">✅ ${d.good || 0} 字　❌ ${d.bad || 0}</div>
@@ -108,6 +116,7 @@
   const crowdPic = (d) => `<div class="bc-crowd">${(d.pts || []).map(([x, y]) => `<span style="left:${x}%;top:${y}%">🙂</span>`).join('')}</div>`;
   function extraDone(game, d) {
     if (game === 'M10' && d.answer) return `<div class="bc-sub">正確答案 ${d.answer} 人・猜 ${esc(d.guess) || '沒選'}</div>${crowdPic(d)}`;
+    if (game === 'M3' && d.wrong && !d.out) return `<div class="bc-mid">實際 ${d.real} 秒＋點錯 ${d.wrong} 次罰 ${d.wrong * 2} 秒</div>`;
     if (game === 'M7' && d.elapsed != null) return `<div class="bc-sub">按在 ${d.elapsed.toFixed(2)} 秒</div>`;
     if (game === 'M1' && d.target) return `<div class="bc-sw"><div style="background:${hsl(d.target)}">目標</div><div style="background:${hsl(d.cur)}">成品</div></div>`;
     return '';

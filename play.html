@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
 <meta name="theme-color" content="#f9c9b5">
 <title>藝觸即發｜手機控制器</title>
-<link rel="stylesheet" href="assets/style.css?v=20261223l">
+<link rel="stylesheet" href="assets/style.css?v=20261224b">
 <style>
   body { min-height: 100svh; padding: 14px 16px calc(24px + env(safe-area-inset-bottom)); max-width: 520px; margin: 0 auto; user-select: none; -webkit-user-select: none; }
   header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 12px; }
@@ -109,10 +109,10 @@
 <div class="cerov hidden" id="cerov"></div>
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
-<script src="assets/game-data.js?v=20261223l"></script>
-<script src="assets/net.js?v=20261223l"></script>
-<script src="assets/games.js?v=20261223l"></script>
-<script src="assets/shake.js?v=20261223l"></script>
+<script src="assets/game-data.js?v=20261224b"></script>
+<script src="assets/net.js?v=20261224b"></script>
+<script src="assets/games.js?v=20261224b"></script>
+<script src="assets/shake.js?v=20261224b"></script>
 <script>
 const G = window.GAME;
 const $ = (id) => document.getElementById(id);
@@ -135,7 +135,12 @@ let form = { name: (lastProfile && lastProfile.name) || '', role: (lastProfile &
 let lastVib = '';
 const launched = {}, answered = {};
 let gameId = null; // 手機上正在玩的小遊戲
-let tipTaps = 0, tip2 = {}, lastState = 0;
+let tipTaps = 0, tip2 = {}, lastState = 0, lastHb = 0, hbOk = false, behind = 0, lastRe = 0, reGap = 7000;
+function reconnectNow() {
+  if (Date.now() - lastRe < reGap) return;
+  reGap = lastRe && Date.now() - lastRe < 40000 ? Math.min(30000, reGap * 1.6) : 7000; // 連續重連就放慢
+  lastRe = Date.now(); if (net) net.restart();
+}
 
 if (!ROOM) {
   app.innerHTML = '<div class="card center"><h2>找不到房間</h2><p style="font-weight:700">請用手機相機掃主畫面上的 QR Code 進來喔！</p></div>';
@@ -150,8 +155,15 @@ if (!ROOM) {
     onMsg(m) {
       if (!m) return;
       if (m.to) { if (m.to === PID) onPrivate(m); return; }
+      if (m.t === 'hb') { // 大螢幕的心跳：畫面跟不上（漏接了一則）就要一次最新的
+        lastHb = Date.now(); hbOk = true;
+        behind = S && S.seq !== m.seq ? behind + 1 : 0;
+        if (!S || behind >= 2) send({ t: 'hello' });
+        if (behind >= 5) { behind = 0; reconnectNow(); }
+        return;
+      }
       if (m.t === 'state') {
-        S = m.s; lastState = Date.now();
+        S = m.s; lastState = Date.now(); behind = 0;
         checkVersion();
         if (!MC && profile && !S.players[PID] && !joinSent) { joinSent = true; send(Object.assign({ t: 'join' }, profile)); setTimeout(() => joinSent = false, 3000); }
         render(); checkMine();
@@ -159,6 +171,14 @@ if (!ROOM) {
     },
   });
   setInterval(checkMine, 2000);
+  // 顯示「已連線」但 8 秒都沒聽到大螢幕的心跳：連線其實死了，自己重連（大螢幕關掉時不要一直重連）
+  const t0 = Date.now();
+  setInterval(() => {
+    if (document.visibilityState !== 'visible') return;
+    if (!hbOk) { if (!S && Date.now() - t0 > 9000) reconnectNow(); return; } // 一進來就什麼都沒收到
+    const t = Date.now() - Math.max(lastHb, lastState);
+    if (t > 8000) reconnectNow();
+  }, 1500);
   setInterval(() => send({ t: 'ping' }), 8000);
   setInterval(() => { if (tipTaps && S && S.pending && S.pending.kind === 'tip') { send({ t: 'tip', id: S.pending.id, n: tipTaps }); } tipTaps = 0; }, 450);
   setInterval(() => { if (S && S.pending) for (const [to, n] of Object.entries(tip2)) if (n && S.pending.players) send({ t: 'tip2', id: S.pending.id, who: to, n }); tip2 = {}; }, 450);
@@ -284,6 +304,7 @@ function handleLaunches(me) {
     launched[pd.id] = true;
     if (pd.res && PID in pd.res) return; // 重新整理前就玩完了
     gameId = pd.id;
+    closeModal(); // 沒按掉的通知不要蓋住小遊戲
     MiniGames.play(pd.game, { seed: pd.seed, variant: pd.variant, title: pd.title, goal: pd.mode === 'solo' && /^S/.test(pd.game) ? G.games[pd.game].pass : null, secs: pd.secs, waitGo: pd.players.length > 1 ? () => !S.pending || S.pending.id !== pd.id || S.pending.go : null, onProgress: (d) => send({ t: 'prog', id: pd.id, d }, { qos: 0 }) }).then((score) => { gameId = null; send({ t: 'gameResult', id: pd.id, score }); });
   }
   if (pd.kind === 'rush' && pd.players.includes(PID)) {

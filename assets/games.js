@@ -40,6 +40,7 @@
   .ans { font-size: 36px; font-weight: 900; min-height: 48px; border-bottom: 3px solid var(--ink); min-width: 140px; text-align: center; }
   .grid-find { display: grid; gap: 2px; width: 100%; max-width: 420px; }
   .grid-find button { aspect-ratio: 1; border: 0; background: #fff; font-size: inherit; font-weight: 700; font-family: 'Noto Sans TC', monospace; border-radius: 4px; padding: 0; }
+  .find-st { display: flex; justify-content: space-between; width: 100%; max-width: 420px; font-weight: 900; font-size: 17px; margin-bottom: 8px; white-space: nowrap; } #fpen { color: var(--red); } #fpen .pop { font-size: 20px; }
   .grid-find button.bad { background: #f6a596; }
   .tapbtn { width: 230px; height: 230px; border-radius: 50%; border: 4px solid var(--ink); background: var(--red); color: #fff; font-size: 40px; font-weight: 900; box-shadow: 0 8px 0 var(--ink); }
   .tapbtn:active { transform: translateY(6px); box-shadow: 0 2px 0 var(--ink); }
@@ -203,25 +204,40 @@
       async M3(R, variant) {
         const pairs = variant === 'typo' ? G.typoPairs : G.bugPairs;
         const o = overlay();
-        let total = 0;
+        let total = 0, real = 0, wrong = 0; // real＝實際花的時間，點錯一次另外罰 2 秒
         for (let round = 0; round < 3; round++) {
           const [norm, odd] = pairs[Math.floor(R() * pairs.length)];
           const cols = [5, 8, 10][round], rows = cols, n = cols * rows, oi = Math.floor(R() * n); // 一關比一關大
           o.innerHTML = head(variant === 'typo' ? '🔍 找錯字' : '🐞 找 Bug', `第 ${round + 1}/3 關：找出唯一的「${odd}」`) + `<div class="mg-body">
+            <div class="find-st"><span>⏱️ <b id="fsec">${r1(total)}</b> 秒</span><span id="fpen">${wrong ? `點錯 ${wrong} 次 +${wrong * 2} 秒` : '⚠️ 點錯一次 +2 秒'}</span></div>
             <div class="grid-find" style="grid-template-columns:repeat(${cols},1fr);font-size:${[30, 20, 16][round]}px">${Array.from({ length: n }, (_, i) => `<button data-i="${i}">${i === oi ? odd : norm}</button>`).join('')}</div></div>`;
-          const t0 = now();
-          let pen = 0;
-          report({ stage: 'play', round: round + 1, wrong: 0, total: r1(total) });
+          const t0 = now(), bad = [];
+          const sec = () => r1(real + (now() - t0) / 1000 + wrong * 2);
+          report({ stage: 'play', round: round + 1, cols, norm, odd, oi, bad: [], wrong, sec: sec(), left: 1 });
+          let n0 = 0;
+          const iv = setInterval(() => {
+            if (!alive()) return clearInterval(iv);
+            const e = o.querySelector('#fsec'); if (e) e.textContent = sec().toFixed(1);
+            if (++n0 % 5 === 0) report({ sec: sec(), left: Math.max(0, 1 - (now() - t0) / 20000) });
+          }, 100);
           const res = await new Promise((r) => {
             const to = setTimeout(() => r(false), 20000);
             o.querySelectorAll('.grid-find button').forEach((b) => b.addEventListener('pointerdown', () => {
-              if (+b.dataset.i === oi) { clearTimeout(to); r(true); }
-              else { pen += 2; report({ wrong: pen / 2 }); b.classList.add('bad'); try { navigator.vibrate && navigator.vibrate(80); } catch (e) {} }
+              const i = +b.dataset.i;
+              if (i === oi) { clearTimeout(to); r(true); return; }
+              if (bad.includes(i)) return; // 同一格不重複罰
+              bad.push(i); wrong++;
+              b.classList.add('bad'); o.querySelector('#fpen').innerHTML = `<b class="pop">+2 秒！</b> 點錯 ${wrong} 次`;
+              report({ bad: bad.slice(), wrong, sec: sec() });
+              try { navigator.vibrate && navigator.vibrate(80); } catch (e) {}
             }));
           });
-          if (!res) return 99;
-          total += (now() - t0) / 1000 + pen;
+          clearInterval(iv);
+          real += (now() - t0) / 1000;
+          if (!res) { report({ out: true }); return 99; }
+          total = real + wrong * 2;
         }
+        report({ real: r1(real), wrong });
         return r1(total);
       },
 

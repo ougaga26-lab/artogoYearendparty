@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>藝觸即發｜主畫面</title>
-<link rel="stylesheet" href="assets/style.css?v=20261223l">
+<link rel="stylesheet" href="assets/style.css?v=20261224b">
 <style>
   body { overflow: hidden; height: 100vh; }
 
@@ -543,9 +543,9 @@
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="assets/game-data.js?v=20261223l"></script>
-<script src="assets/net.js?v=20261223l"></script>
-<script src="assets/broadcast.js?v=20261223l"></script>
+<script src="assets/game-data.js?v=20261224b"></script>
+<script src="assets/net.js?v=20261224b"></script>
+<script src="assets/broadcast.js?v=20261224b"></script>
 <script>
 const G = window.GAME;
 const N = G.tiles.length;
@@ -917,7 +917,7 @@ async function finishCeremony() {
   if (G.itemDrop.start && C.step !== 'items') {
     S.cer = Object.assign({ boxes: [], gbets: {} }, C, { step: 'items', seen: true, cur: null, reveal: null });
     S.phase = 'ceremony'; sync(); sfx('fanfare'); say('host-items');
-    for (let i = 0; i < G.itemDrop.start; i++) boardPlayers().forEach((p) => giveItem(p, null, 'start'));
+    for (let i = 0; i < G.itemDrop.start; i++) dealItems();
     sync();
     await readWait(45000);
   }
@@ -1091,6 +1091,15 @@ function giveItem(p, key, why = 'card') {
   if (ITEM_WHY[why]) itemBanner(p, ITEM_WHY[why]);
   return true;
 }
+// 開局像發牌一樣輪流發：每種道具先各發一個，不會全場都一樣（新進能用的種類少，先發）
+function dealItems() {
+  const n = {};
+  shuffle(boardPlayers().slice()).sort((a, b) => (b.role === 'probation') - (a.role === 'probation')).forEach((p) => {
+    const ks = Object.keys(G.items).filter((k) => p.role !== 'probation' || !['lock', 'peek'].includes(k));
+    const min = Math.min(...ks.map((k) => n[k] || 0)), it = pickOne(ks.filter((k) => (n[k] || 0) === min));
+    n[it] = (n[it] || 0) + 1; giveItem(p, it, 'start');
+  });
+}
 const ITEM_WHY = { challenge: '挑戰過關獎勵', pk: 'PK 安慰獎', card: '抽卡抽到', tile: '踩到偷看格' };
 const itemTxt = (p, why) => (giveItem(p, null, why) ? `拿到一個道具 🎒（${ITEM_WHY[why]}，看手機）` : `道具滿了，改拿 ${G.itemDrop.fullCoins} 幣`);
 // 壞事：直接挑戰小遊戲。過關免罰；沒過再選：喝一杯或上台表演（罰款減半），或付全額
@@ -1172,9 +1181,11 @@ async function toastFlow(p) {
 /* ---------- 小遊戲 ---------- */
 const def = (g) => G.games[g];
 const passes = (g, s) => s != null && (def(g).better === 'high' ? s >= def(g).pass : s <= def(g).pass);
-const fmtScore = (g, s) => s == null ? '沒完成' : `${g === 'M9' ? Math.floor(s) : s}${def(g).unit}`;
+const fmtScore = (g, s) => s == null ? '沒完成' : g === 'M3' && s >= 99 ? '超過 20 秒沒找到' : `${g === 'M9' ? Math.floor(s) : s}${def(g).unit}`;
 const better = (g, a, b) => { if (a == null) return false; if (b == null) return true; return def(g).better === 'high' ? a > b : a < b; };
 
+// 找 Bug 有罰秒：把「實際＋罰」講清楚
+const penTxt = (g, pid) => { const d = live[pid]; return g === 'M3' && d && d.wrong && !d.out && d.real != null ? `（實際 ${d.real} 秒＋點錯 ${d.wrong} 次罰 ${d.wrong * 2} 秒）` : ''; };
 async function playSolo(p, game, variant, title) {
   const d = def(game);
   act('solo');
@@ -1182,7 +1193,7 @@ async function playSolo(p, game, variant, title) {
   const res = await collect({ kind: 'game', mode: 'solo', game, variant, title, seed: 1 + Math.floor(Math.random() * 1e9), players: [p.pid] }, /^(S|M9)/.test(game) ? 150000 : 80000);
   const s = res[p.pid];
   const ok = passes(game, s);
-  setStatus(`成績：${fmtScore(game, s)} → ${ok ? '過關！' : '沒過'}${ok && G.itemDrop.challenge ? `\n${p.name} ${itemTxt(p, 'challenge')}` : ''}`);
+  setStatus(`成績：${fmtScore(game, s)}${penTxt(game, p.pid)} → ${ok ? '過關！' : '沒過'}${ok && G.itemDrop.challenge ? `\n${p.name} ${itemTxt(p, 'challenge')}` : ''}`);
   await sleep(ok ? 2400 : 1800);
   return ok;
 }
@@ -1221,7 +1232,7 @@ async function pkFlow(a, b, game) {
     const res = await collect({ kind: 'game', mode: 'pk', game, seed: 1 + Math.floor(Math.random() * 1e9), players: [fa.pid, fb.pid] }, /^(S|M9)/.test(game) ? 150000 : 90000);
     const sa = res[fa.pid], sb = res[fb.pid];
     w = better(game, sa, sb) ? a : better(game, sb, sa) ? b : pickOne([a, b]);
-    setStatus(`${fa.name} ${fmtScore(game, sa)}　vs　${fb.name} ${fmtScore(game, sb)}`);
+    setStatus(`${fa.name} ${fmtScore(game, sa)}${penTxt(game, fa.pid)}　vs　${fb.name} ${fmtScore(game, sb)}${penTxt(game, fb.pid)}`);
     await sleep(1800);
   }
   w.stats.wins++;
@@ -1343,13 +1354,36 @@ function drawPkCards() {
   return shuffle(out);
 }
 const gameOpt = (g) => ({ v: g, label: `${def(g).icon} ${def(g).name}`, sub: def(g).desc });
+// 選完項目才談錢：發起的人選賭金 → 發起的人提加碼 → 對手決定接不接。喝酒最後還是自願（不喝多付一點）
+async function pkBet(p, t) {
+  const can = Math.min(p.coins, t.coins), min = G.pkStakes[0], stakes = G.pkStakes.filter((n) => n === min || n <= can);
+  const bet = { coins: min, drink: false };
+  const show = () => { if (S.card) { S.card.text = `${p.name} vs ${t.name}・輸的人付 ${bet.coins} 幣${bet.drink ? '＋喝一杯 🍺' : ''}`; sync(); } };
+  if (stakes.length > 1) bet.coins = +await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '💰 要賭多少？', options: stakes.map((n) => ({ v: String(n), label: `💰 ${n} 幣` })) }, 25000, String(min));
+  show(); sfx('coin');
+  const R = G.pkRaise, ups = [];
+  for (let n = R.step; n <= R.max && bet.coins + n <= can; n += R.step) ups.push(n);
+  if (!ups.length) { setStatus(`這場賭 ${bet.coins} 幣！`); await sleep(1500); setStatus(null); return bet; }
+  const up = +await ask({ kind: 'pick', by: 'player', pid: p.pid, title: `🔥 賭 ${bet.coins} 幣，還要加碼嗎？`, options: [{ v: '0', label: '不加碼' }].concat(ups.map((n) => ({ v: String(n), label: `🔥 +${n} 幣` }))) }, 25000, '0');
+  if (!up) return bet;
+  const sum = bet.coins + up;
+  setLive(`🔥 ${p.name} 加碼 +${up}，一共賭 ${sum} 幣！${t.name} 敢不敢？`); sfx('card');
+  const opts = [{ v: 'money', label: `💰 接受！賭 ${sum} 幣`, sub: '只加錢，不喝酒' }, { v: 'no', label: `🙅 不加碼，賭 ${bet.coins} 幣`, sub: '完全沒關係' }];
+  if (drinksLeft(p) > 0 && drinksLeft(t) > 0) opts.unshift({ v: 'drink', label: `🍺 接受！賭 ${sum} 幣＋喝一杯`, sub: '輸的人付、輸的人喝' });
+  const w = await ask({ kind: 'pick', by: 'player', pid: t.pid, title: `🔥 ${p.name} 加碼 +${up}，敢不敢？`, options: opts }, 25000, 'no');
+  setLive('');
+  if (w === 'no') { setStatus(`${t.name} 不加碼，維持 ${bet.coins} 幣`); await sleep(1800); setStatus(null); return bet; }
+  bet.coins = sum; bet.drink = w === 'drink'; show();
+  setStatus(`🔥 加碼成立！輸的人付 ${sum} 幣${bet.drink ? '，再喝一杯 🍺' : ''}`); sfx('fanfare'); await sleep(2000); setStatus(null);
+  return bet;
+}
 async function pkTile(p) {
-  showCard({ deck: 'pk', icon: '⚔️', title: 'PK 對決！', text: `挑一個對手比一場，輸的人給贏的人 ${G.pkCoins} 幣！` }, p); say('host-pk');
+  showCard({ deck: 'pk', icon: '⚔️', title: 'PK 對決！', text: `挑一個對手比一場，輸的人付錢給贏的人！賭金 ${G.pkStakes.join('／')} 幣，還可以加碼` }, p); say('host-pk');
   await hold();
   const others = boardPlayers().filter((x) => x.pid !== p.pid);
   const t = await pickPlayer(p, '要跟誰 PK？', others);
   if (!t) return;
-  if (S.card) { S.card.text = `${p.name} vs ${t.name}・輸的人付 ${G.pkCoins} 幣`; sync(); }
+  if (S.card) { S.card.text = `${p.name} vs ${t.name}`; sync(); }
   // 抽 3 張遊戲卡，發起的人挑
   let cards = drawPkCards();
   sfx('card');
@@ -1365,11 +1399,18 @@ async function pkTile(p) {
   setStatus(`${p.name} 選了「${def(game).icon} ${def(game).name}」！`); sfx('fanfare');
   await sleep(1500);
   setStatus(null);
-  if (S.card) { S.card.title = `PK：${def(game).icon} ${def(game).name}`; S.card.text = `${p.name} vs ${t.name}・輸的人付 ${G.pkCoins} 幣`; sync(); }
+  if (S.card) { S.card.title = `PK：${def(game).icon} ${def(game).name}`; sync(); }
+  const bet = await pkBet(p, t);
   const w = await pkFlow(p, t, game);
   const l = w === p ? t : p;
-  const a = transfer(l, w, G.pkCoins);
+  const a = transfer(l, w, bet.coins);
   setStatus(`${w.name} 從 ${l.name} 手上贏走 ${a} 幣！`); await sleep(1800);
+  if (bet.drink) {
+    const x2 = G.pkRaise.noDrink;
+    const v = await ask({ kind: 'pick', by: 'player', pid: l.pid, title: '🍺 願賭服輸，喝一杯！', options: [{ v: 'drink', label: '🍺 我喝！' }, { v: 'pay', label: `不喝，多付 ${x2} 幣`, sub: '完全沒關係' }] }, 25000, 'pay');
+    if (v === 'drink') { countDrink(l); await cheers(`🍺 ${l.name} 願賭服輸，喝一杯！`); }
+    else { const b = transfer(l, w, x2); setStatus(`${l.name} 不喝，多付 ${w.name} ${b} 幣`); await sleep(1800); }
+  }
 }
 async function peekTile(p) {
   if (p.role === 'probation') { // 新進沒有禮物可以換，偷看也沒用 → 改送道具
@@ -1390,9 +1431,10 @@ function privatePeek(p, g) { sendPrivate(p.pid, { t: 'peek', gift: { id: g.id, t
 
 /* ---------- 命運 ---------- */
 async function fateFlow(p, ctx) {
-  const cards = G.fate.map((c, i) => Object.assign({ vid: `fate-${i}` }, c)).sort(() => Math.random() - 0.5).slice(0, 3);
-  const others = boardPlayers().filter((x) => x.pid !== p.pid && x.on);
   const gOn = guestsOnline();
+  // 沒有外賓在線上，就不出「董事會指定交換」（不能讓玩家自己決定換誰的）
+  const cards = shuffle(G.fate.map((c, i) => Object.assign({ vid: `fate-${i}` }, c)).filter((c) => gOn.length || !c.effect.fateSwap)).slice(0, 3);
+  const others = boardPlayers().filter((x) => x.pid !== p.pid && x.on);
   const chooser = gOn.length ? pickOne(gOn) : others.length ? pickOne(others) : null;
   showCard({ deck: 'fate', icon: '🔮', title: '命運', text: chooser ? `${chooser.avatar} ${chooser.name}${chooser.role === 'guest' ? '（董事）' : ''}幫你從 3 張牌挑一張` : '自動翻牌', fate: true }, p); say('host-fate');
   await sleep(1200);
@@ -1452,12 +1494,14 @@ async function applyEff(eff, p, ctx) {
       await resolveCard(Object.assign({ icon: '❓', cat: '機會' }, draw('chance'), { deck: 'chance' }), p, Object.assign({}, ctx, { depth: (ctx.depth || 0) + 1 }));
     }
   }
-  if (eff.swapPick) {
-    const cands = giftCands(p);
-    if (!giftOf(p.pid) || !cands.length) { setStatus('沒有可以換的禮物，改領 30 幣'); addCoins(p, 30); sync(); await sleep(1400); }
+  if (eff.swapHalf) {
+    const half = (gf) => Math.round(giftPrice(gf) / 10) * 5;
+    const all = giftCands(p), cands = all.filter((c) => half(c.g) <= p.coins).sort((a, b) => a.g.tier - b.g.tier);
+    if (!giftOf(p.pid) || !cands.length) { setStatus(all.length ? '半價也付不起…改領 30 幣' : '現在沒有可以換的禮物，改領 30 幣'); addCoins(p, 30); sync(); await sleep(1800); }
     else {
-      const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '免費換一份禮物！要換誰的？', options: cands.map((x) => giftOpt(x)).concat([{ v: 'none', label: '不換' }]) }, 45000, 'none');
-      if (v !== 'none') await stealFrom(p, P(v), '神秘交換券');
+      const v = await ask({ kind: 'pick', by: 'player', pid: p.pid, title: '🎟️ 半價換一份禮物！要換誰的？', options: cands.map((c) => ({ v: c.t.pid, label: `${giftText(c.g)}（${c.t.avatar} ${c.t.name}）`, sub: [hintText(c.g), `💰 半價 ${half(c.g)} 幣（原價 ${giftPrice(c.g)}）`].filter(Boolean).join('・') })).concat([{ v: 'none', label: '不換' }]) }, 45000, 'none');
+      if (v === 'none') { setStatus('這次先忍住'); act('nosteal'); await sleep(1200); }
+      else await paySteal(p, P(v), half(giftOf(v)));
     }
   }
   if (eff.fateSwap) {
@@ -2254,12 +2298,12 @@ function buildGuide() {
             ${li('💡', '自己的禮物是什麼，<b>只有自己的手機看得到</b>；別人的要<b>猜提示詞</b>')}
             ${li('📈', `每被搶一次<b>漲價 ${Math.round(G.stealRise * 100)}%</b>，越早搶越便宜`)}
             ${li('🛡️', '剛搶到的禮物，到你<b>下次擲骰前</b>不會被搶走')}
-            ${li('⚔️', `錢不夠？靠 <b>PK 格</b>賺，贏一場 ${G.pkCoins} 幣`)}
+            ${li('⚔️', `錢不夠？靠 <b>PK 格</b>賺，贏一場 ${G.pkStakes.join('／')} 幣`)}
             ${li('🏁', '五輪結束時<b>手上那份</b>就是你的，全場一起拆')}</ul></div>
         <div class="card grole"><div class="top bg-sun"><span class="ic">🧧</span><div><div class="n">新鮮的肝/新進</div><div class="g">目標：名次越前面，紅包越大</div></div></div>
           <ul>${li('🏆', `沒有禮物，拿<b>現金紅包</b>，金額看最後名次：<table class="gtbl">${rpRows}</table>`)}
             ${li('🤝', `踩到 🎁 格當<b>禮物仲介</b>：免費讓兩個人互換禮物，自己抽 ${G.brokerFee} 幣`)}
-            ${li('⚔️', `PK 贏一場拿 <b>${G.pkCoins} 幣</b>，直接衝名次`)}
+            ${li('⚔️', `PK 贏一場拿 <b>${G.pkStakes.join('／')} 幣</b>，直接衝名次`)}
             ${li('😇', '一樣會踩到壞事、被點名 PK，請小心')}</ul></div>
         <div class="card grole"><div class="top bg-lilac"><span class="ic">🏛️</span><div><div class="n">外賓・董事會</div><div class="g">不走棋盤，但握有生殺大權</div></div></div>
           <ul>${li('🔮', '開場猜<b>頭獎在哪一盒</b>，猜中拿「開場神預言」')}
@@ -2276,7 +2320,7 @@ function buildGuide() {
         ${tile(sp.start.color, sp.start.icon, '起點', `經過領薪水 ${G.salary}<br>剛好停在上面再加 ${G.salary}`)}
         ${tile('sky', '💻', '事件格', '只寫類別（語音導覽、DAINY…）<br>踩到才知道好事壞事')}
         ${tile(sp.gift.color, sp.gift.icon, sp.gift.name, '付錢給對方，直接交換禮物<br>新進改當仲介')}
-        ${tile(sp.pk.color, sp.pk.icon, sp.pk.name, `挑一個人比一場<br>輸的給贏的 ${G.pkCoins} 幣`)}
+        ${tile(sp.pk.color, sp.pk.icon, sp.pk.name, `挑一個人比一場<br>賭 ${G.pkStakes.join('／')} 幣`)}
         ${tile(sp.peek.color, sp.peek.icon, sp.peek.name, '偷看別人的一份禮物<br>只有你的手機看得到')}
         ${tile(sp.chance.color, sp.chance.icon, sp.chance.name, '抽一張機會卡<br>大多是好東西')}
         ${tile(sp.fate.color, sp.fate.icon, sp.fate.name, '外賓幫你挑一張<br>是好是壞看命')}
@@ -2295,8 +2339,9 @@ function buildGuide() {
           <div><span>1</span><span>踩到 ⚔️ 格，<b>指定</b>要挑戰誰</span></div>
           <div><span>2</span><span>大螢幕翻 <b>3 張遊戲卡</b>，你挑一個項目</span></div>
           <div><span>3</span><span>不喜歡這組？可以花 <b>${G.pkSwapCost} 幣</b>重抽一組（只能換一次）</span></div>
-          <div><span>4</span><span>有<b>代打卡</b>的人可以找人上場，開打！</span></div>
-          <div><span>5</span><span><b>輸的人給贏的人 ${G.pkCoins} 幣</b></span></div>
+          <div><span>4</span><span>選<b>賭金</b> ${G.pkStakes.join('／')} 幣，還能<b>加碼</b> +${G.pkRaise.step}～${G.pkRaise.max}（對方同意才算）</span></div>
+          <div><span>5</span><span>有<b>代打卡</b>的人可以找人上場，開打！</span></div>
+          <div><span>6</span><span><b>輸的人付錢給贏的人</b>，說好喝一杯的也要喝</span></div>
         </div></div>
     </div>
 
@@ -2304,6 +2349,7 @@ function buildGuide() {
       <div class="gopts">
         <div class="gopt"><div class="ic">🍺</div><div class="t">乾杯抵罰</div><div class="d">壞事挑戰沒過，喝一杯罰款減半<br>每人每輪最多 ${G.drink.perRound} 次</div></div>
         <div class="gopt"><div class="ic">🥂</div><div class="t">敬酒</div><div class="d">踩到敬酒事件，選一位同事敬一杯<br>乾了兩人各 +${G.drink.toastCoins}，婉拒你也有 +${G.drink.toastDecline}</div></div>
+        <div class="gopt"><div class="ic">⚔️</div><div class="t">PK 加碼</div><div class="d">接受加碼時可以加「輸的喝一杯」<br>不想喝，改多付 ${G.pkRaise.noDrink} 幣</div></div>
         <div class="gopt"><div class="ic">🚕</div><div class="t">喝酒不開車</div><div class="d">要開車的人<br>請選其他方式就好</div></div>
       </div></div>
 
@@ -2600,6 +2646,13 @@ function init() {
   });
   window.addEventListener('resize', renderTokens);
   setInterval(tickCeremony, 120);
+  let hostRe = Date.now();
+  setInterval(() => {
+    if (!net || !net.restart) return;
+    net.send({ t: 'hb', seq: S.seq }, { qos: 0 });
+    const seen = Object.keys(S.players).map((k) => lastSeen[k] || 0), now = Date.now();
+    if (seen.length && Math.max(...seen) && now - Math.max(...seen) > 20000 && now - hostRe > 25000) { hostRe = now; net.restart(); }
+  }, 2500);
   setInterval(() => {
     const now = Date.now();
     const changed = Object.values(S.players).some((p) => p.on !== (now - (lastSeen[p.pid] || 0) < OFF_MS));

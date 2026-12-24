@@ -1,4 +1,4 @@
-window.APP_VER = '20261223l'; // 每次更新程式都改這個版本號，手機會自動要求重新整理
+window.APP_VER = '20261224b'; // 每次更新程式都改這個版本號，手機會自動要求重新整理
 
 /* =========================================================
    藝觸即發 — 遊戲內容設定檔
@@ -16,7 +16,7 @@ window.APP_VER = '20261223l'; // 每次更新程式都改這個版本號，手�
      {item: 'shield'}            道具：shield 免死金牌／lock 防盜鎖／peek 偷看券
      {drawChance: true}          抽一張機會卡
      {extraRoll: true}           再擲一次
-     {swapPick: true}            免費和任一人交換禮物
+     {swapHalf: true}            付半價和任一人交換禮物
      {fateSwap: true}            翻牌的外賓決定你跟誰交換禮物
      {rush: {...}}               全場手機搶按
      {bottomBonus: {count, coins}}  目前最後幾名加錢
@@ -60,7 +60,8 @@ window.GAME = {
   holdSecs: 60, // 事件卡、結果卡等主畫面按「繼續」；沒人按，幾秒後自動往下
   noVoice: ['chance-0', 'chance-2', 'chance-3', 'fate-6', 'boss-3'], // 道具卡：畫面只顯示「神秘道具」，沒有錄故事
   brokerFee: 30,       // 紅包玩家當禮物仲介的抽成
-  pkCoins: 50,         // PK 格：輸的人付給贏的人多少幣
+  pkStakes: [50, 100, 150], // PK 賭金：發起的人選，兩個人都付得起的才會出現（最少 50，付不起就付到 0）
+  pkRaise: { step: 10, max: 50, noDrink: 20 }, // 加碼：10 為單位、最多 50，對手同意才算。noDrink＝說好喝一杯但不想喝，改多付多少
 
   // hint＝提示詞：挑盒子、搶禮物時大家都看得到。可以誤導，但不要說謊，也不要透露獎別
   // 示範獎品（測試用）：正式活動前請在大廳「🎁 禮物設定」改成真的禮物
@@ -86,7 +87,7 @@ window.GAME = {
       { title: '電鑽聲入鏡', text: '配音老師正錄到最感人的那句，隔壁裝潢「滋——」一聲電鑽入鏡。老師的眼神已經死了，整段重錄', effect: { coins: -30 }, bad: true, rescue: 'M6', rescueText: '電鑽一停就馬上按錄音' },
       { title: 'AI 語音失控', text: 'AI 把「莫內《睡蓮》」唸成「沒內睡臉」，還用很專業的語氣解說了三分鐘', effect: { coins: -40 }, bad: true, rescue: 'M3', variant: 'typo', rescueText: '把唸錯的字抓出來' },
       { title: '機器人腔', text: 'AI 導覽突然變成捷運廣播腔：「下一幅作品，梵谷。Next painting…」觀眾以為自己要下車了', effect: { coins: -30 }, bad: true, rescue: 'M7', rescueText: '把語速節奏調回來' },
-      { title: '一次 OK', text: '配音老師一次 OK，提早兩小時收工！剩下的錄音室時間，你偷偷錄了一首歌', effect: { drawChance: true } },
+      { title: '一次 OK', text: '配音老師一次 OK，提早兩小時收工！剩下的錄音室時間，你偷偷錄了一首歌。省下加班費 +30', effect: { coins: 30 } },
       { title: '8 國語言', text: 'AI 一口氣生出 8 國語言的導覽，客戶連問三次：「這真的是今天做的嗎？」', effect: { coins: 60 } },
       { title: '聲音好好聽', text: '觀眾留言：「導覽的聲音好好聽，可以出 Podcast 嗎？」配音老師截圖傳到了家族群組', effect: { coins: 40 } },
     ] },
@@ -97,7 +98,7 @@ window.GAME = {
       { title: '帳單爆表', text: '雲端主機帳單寄來，後面多了一個零。原來有台測試機開了半年忘記關', effect: { coins: -50 }, bad: true, rescue: 'M2', rescueText: '算清楚帳單就免罰' },
       { title: '官網改版', text: '官網改版上線，詢問信多到信箱快爆了。業務第一次覺得收信是一種幸福', effect: { coins: 50 } },
       { title: '流量爆表', text: '線上展覽上了新聞，流量直接衝上天。伺服器居然撐住了！工程師感動到想哭', effect: { coins: 60 } },
-      { title: 'SEO 第一頁', text: 'Google「虛擬展間」，我們竟然在第一頁！快截圖，搞不好明天就掉了', effect: { drawChance: true } },
+      { title: 'SEO 第一頁', text: 'Google「虛擬展間」，我們竟然在第一頁！快截圖，搞不好明天就掉了。獎金 +40', effect: { coins: 40 } },
     ] },
     biz: { name: '事業開發', icon: '🤝', color: 'mint', events: [
       { title: '有人來投資', text: '投資人看完 Demo 只問了一個問題：「請問匯款帳號是多少？」', effect: { coins: 100 } },
@@ -132,7 +133,7 @@ window.GAME = {
       { title: '跑郵局', text: '老闆要寄 200 封邀請函，你在郵局待到連號碼牌的叫號聲都會唱了', effect: { coins: -40 }, bad: true, rescue: 'S1', rescueText: '排隊排到腳痠：單腳站撐 30 秒就免罰' },
       { title: '採購螢幕', text: '老闆說要買新螢幕：「要大、要好、要便宜。」你比價比到懷疑人生', effect: { coins: -50 }, bad: true, rescue: 'M4', rescueText: '60 秒照採購單打，打對 30 字就免罰' },
       { title: '公文漏蓋章', text: '補助公文送出去才發現漏蓋一個章，承辦人很溫柔地說：「麻煩再跑一趟喔～」', effect: { coins: -20 }, bad: true, rescue: 'M8', rescueText: '印章蓋正就免罰' },
-      { title: '郵局阿姨', text: '郵局阿姨已經認得你了，一看到你就說「又是你喔～」順手幫你先處理', effect: { drawChance: true } },
+      { title: '郵局阿姨', text: '郵局阿姨已經認得你了，一看到你就說「又是你喔～」順手幫你先處理，不用排隊！+30', effect: { coins: 30 } },
       { title: '政府補助', text: '申請了半年的政府補助終於核准！你把核准公文看了五遍，確定不是詐騙', effect: { coins: 80 } },
     ] },
     dainy: { name: 'DAINY', icon: '🤖', color: 'sky', events: [
@@ -178,20 +179,21 @@ window.GAME = {
     ] },
   },
 
-  /* ---------- 棋盤 28 格（從右下角起點順時針） ---------- */
+  /* ---------- 棋盤 28 格（從右下角起點順時針） ----------
+     每人 5 輪平均只走 17～18 格，常用的格子要放在前面；20 格以後很少人踩到 */
   tiles: [
     { type: 'start' },
     { type: 'event', cat: 'voice' }, { type: 'event', cat: 'biz' }, { type: 'gift' },
-    { type: 'pk' }, { type: 'fate' }, { type: 'event', cat: 'expo' },
-    { type: 'event', cat: 'admin', corner: true },
-    { type: 'event', cat: 'dainy' }, { type: 'pk' }, { type: 'event', cat: 'fin' },
-    { type: 'gift' }, { type: 'peek' }, { type: 'event', cat: 'tea' },
+    { type: 'pk' }, { type: 'fate' }, { type: 'gift' },
+    { type: 'event', cat: 'party', corner: true },
+    { type: 'event', cat: 'dainy' }, { type: 'pk' }, { type: 'peek' },
+    { type: 'gift' }, { type: 'pk' }, { type: 'event', cat: 'tea' },
     { type: 'event', cat: 'boss', corner: true },
     { type: 'pk' }, { type: 'gift' }, { type: 'event', cat: 'web' },
-    { type: 'fate' }, { type: 'gift' }, { type: 'pk' },
-    { type: 'event', cat: 'party', corner: true },
+    { type: 'chance' }, { type: 'gift' }, { type: 'pk' },
+    { type: 'event', cat: 'admin', corner: true },
     { type: 'event', cat: 'social' }, { type: 'event', cat: 'proj' }, { type: 'pk' },
-    { type: 'event', cat: 'biz' }, { type: 'chance' }, { type: 'gift' },
+    { type: 'event', cat: 'expo' }, { type: 'event', cat: 'fin' }, { type: 'gift' },
   ],
   special: {
     start: { name: '起點・發薪日', icon: '💰', color: 'sun' },
@@ -208,7 +210,7 @@ window.GAME = {
     { title: '禮物防盜鎖', text: '下次有人要搶你的禮物，可以擋下來。比公司門禁還可靠', effect: { item: 'lock', alt: { coins: 40 } } },
     { title: '偷看券', text: '隨時可以在手機上偷看一份禮物。看完記得裝沒事', effect: { item: 'peek' } },
     { title: '代打卡', text: 'PK 時可以請任何人（同事或外賓都行）替你上場。比腕力打不過？找個壯的！', effect: { item: 'sub' } },
-    { title: '神秘交換券', text: '免費跟任一人交換禮物。對方會不會恨你，不在這張卡的保固範圍', effect: { swapPick: true, alt: { coins: 50 } } },
+    { title: '半價交換券', vid: '', text: '付半價，就能跟任一人交換禮物。對方會不會恨你，不在這張卡的保固範圍', effect: { swapHalf: true, alt: { coins: 50 } } },
     { title: '年終獎金提前發', text: '會計手滑，年終獎金提前發了！+80（先別問會不會收回）', effect: { coins: 80 } },
     { title: '主管請客', text: '主管請下午茶，你負責點餐，順手幫自己點了大杯。+30', effect: { coins: 30 } },
     { title: '專案獎金', text: '拖了好久的專案終於結案，獎金入帳！+50', effect: { coins: 50 } },
@@ -240,7 +242,7 @@ window.GAME = {
   games: {
     M1: { name: '色卡對色', icon: '🎨', desc: '用三條滑桿調出跟目標一樣的顏色', better: 'high', pass: 85, unit: '% 相似' },
     M2: { name: '速算', icon: '🧮', desc: '20 秒內答對越多題越好，答錯直接跳下一題', better: 'high', pass: 5, unit: ' 題' },
-    M3: { name: '找 Bug', icon: '🐞', desc: '找出唯一不一樣的那個字，3 關越來越大（5×5、8×8、10×10）', better: 'low', pass: 20, unit: ' 秒' },
+    M3: { name: '找 Bug', icon: '🐞', desc: '找出唯一不一樣的那個字，3 關越來越大。點錯一次 +2 秒，每關最多 20 秒', better: 'low', pass: 20, unit: ' 秒' },
     M4: { name: '打字校稿', icon: '⌨️', desc: '60 秒照著約 200 字的文稿打，打對越多字越好（打錯會扣分）', better: 'high', pass: 30, unit: ' 字' },
     M5: { name: '狂點', icon: '👆', desc: '10 秒內瘋狂點按鈕', better: 'high', pass: 70, unit: ' 下' },
     M6: { name: '反應力', icon: '⚡', desc: 'DAINY 出現的瞬間按下去，老闆出現不能按，共 3 次', better: 'low', pass: 0.42, unit: ' 秒' },
@@ -276,7 +278,7 @@ window.GAME = {
   bugPairs: [['0', 'O'], ['1', 'l'], ['5', 'S'], ['8', 'B']],
 
   items: {
-    shield: { name: '免死金牌', icon: '🛡️', desc: '壞事直接抵銷，一毛都不用付', how: '踩到壞事時，手機會多一個「🛡️ 用免死金牌」的按鈕，按下去就好' },
+    shield: { name: '免死金牌', icon: '🛡️', desc: '壞事直接抵銷，一毛都不用付（PK 不能用）', how: '踩到壞事時，手機會多一個「🛡️ 用免死金牌」的按鈕，按下去就好' },
     lock: { name: '防盜鎖', icon: '🔒', desc: '擋下一次別人搶你的禮物', how: '有人來搶時，手機會問你要不要擋。沒選就自動擋' },
     peek: { name: '偷看券', icon: '👀', desc: '偷看別人的一份禮物到底是什麼', how: '隨時都能用：在手機的「我的道具」按「使用」' },
     sub: { name: '代打卡', icon: '🦸', desc: 'PK 找別人替你上場，同事或外賓都行', how: 'PK 開打前，手機會問你要不要找人代打（現場要有第三個人）' },
