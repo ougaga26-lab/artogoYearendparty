@@ -377,7 +377,7 @@
   .guide { max-width: 1320px; margin: 0 auto; padding: 10px 40px 60px; display: flex; flex-direction: column; gap: 34px; }
   .guide h2.gh { margin: 0; text-align: center; font-size: clamp(36px, 3.6vw, 64px); -webkit-text-stroke-width: 8px; text-shadow: 0 6px 0 var(--ink); }
   .gvid { position: relative; border: 6px solid var(--ink); border-radius: 26px; overflow: hidden; box-shadow: 0 10px 0 var(--ink); background: var(--ink); aspect-ratio: 16 / 9; }
-  .gvid video { display: block; width: 100%; height: 100%; }
+  .gvid video { display: block; width: 100%; height: 100%; cursor: pointer; }
   .gvid button { position: absolute; left: 50%; bottom: 7%; transform: translateX(-50%); font-size: clamp(22px, 2.2vw, 38px); padding: 16px 46px; white-space: nowrap; }
   .guide .gsub { text-align: center; font-weight: 900; font-size: 20px; margin-top: 6px; }
   .guide h3 { margin: 0 0 14px; font-size: 28px; font-weight: 900; display: flex; align-items: center; gap: 10px; }
@@ -2612,9 +2612,18 @@ function init() {
   buildGuide();
   // 介紹影片：按了才播。播放中收起按鈕、出現控制列
   const iv = $('introVid');
-  $('introBtn').onclick = () => iv.play().catch(() => {});
-  iv.onplay = () => { iv.controls = true; $('introBtn').classList.add('hidden'); };
-  iv.onended = () => { iv.controls = false; iv.load(); $('introBtn').classList.remove('hidden'); };
+  const ib = $('introBtn'), ibTxt = ib.textContent, ivBad = () => { ib.classList.remove('hidden'); ib.textContent = '播不出來，按這裡另開影片'; ib.dataset.bad = '1'; };
+  let ivT = 0;
+  const ivPlay = () => {
+    if (ib.dataset.bad) { window.open(iv.currentSrc || iv.src, '_blank'); return; }
+    ib.textContent = '⏳ 影片載入中…';
+    clearTimeout(ivT); ivT = setTimeout(() => { if (!iv.currentTime) { iv.pause(); ivBad(); } }, 12000);
+    iv.play().catch((e) => { if (e.name !== 'AbortError') { clearTimeout(ivT); ivBad(); } });
+  };
+  ib.onclick = ivPlay;
+  iv.onclick = () => { if (!iv.controls) ivPlay(); }; // 點畫面也能播，不用剛好按到按鈕
+  iv.onplaying = () => { clearTimeout(ivT); iv.controls = true; ib.classList.add('hidden'); delete ib.dataset.bad; ib.textContent = ibTxt; };
+  iv.onended = () => { iv.controls = false; iv.load(); ib.classList.remove('hidden'); };
   $('toHelp').onclick = () => $('guide').scrollIntoView({ behavior: 'smooth' });
   $('toTop').onclick = () => $('lobby').scrollTo({ top: 0, behavior: 'smooth' });
   $('cRoll').onclick = () => { if (S.phase === 'roll') run(() => doRoll()); };
