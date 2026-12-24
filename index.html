@@ -546,7 +546,7 @@
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="assets/game-data.js?v=20261224c"></script>
+<script src="assets/game-data.js?v=20261224d"></script>
 <script src="assets/net.js?v=20261224b"></script>
 <script src="assets/broadcast.js?v=20261224b"></script>
 <script>
@@ -1389,7 +1389,7 @@ async function pkBet(p, t) {
   return bet;
 }
 async function pkTile(p) {
-  showCard({ deck: 'pk', icon: '⚔️', title: 'PK 對決！', text: `挑一個對手比一場，輸的人付錢給贏的人！賭金 ${G.pkStakes.join('／')} 幣，還可以加碼` }, p); say('host-pk');
+  showCard({ deck: 'pk', icon: '⚔️', title: 'PK 對決！', text: `挑一個對手比一場，贏的人拿錢，或改換對方的禮物！賭金 ${G.pkStakes.join('／')} 幣，還可以加碼` }, p); say('host-pk');
   await hold();
   const others = boardPlayers().filter((x) => x.pid !== p.pid);
   const t = await pickPlayer(p, '要跟誰 PK？', others);
@@ -1414,8 +1414,14 @@ async function pkTile(p) {
   const bet = await pkBet(p, t);
   const w = await pkFlow(p, t, game);
   const l = w === p ? t : p;
-  const a = transfer(l, w, bet.coins);
-  setStatus(`${w.name} 從 ${l.name} 手上贏走 ${a} 幣！`); await sleep(1800);
+  // 兩個正式員工對打：贏的人可以不拿賭金，改跟對方換禮物（被防盜鎖擋下來就照樣拿錢）
+  const gw = giftOf(w.pid), gl = giftOf(l.pid);
+  let took = false;
+  if (w.role === 'staff' && l.role === 'staff' && gw && gl && !guarded(gl)) {
+    const v = await ask({ kind: 'pick', by: 'player', pid: w.pid, title: `🏆 你贏了！要拿錢，還是換 ${l.name} 的禮物？`, options: [{ v: 'coins', label: `💰 拿 ${Math.min(bet.coins, l.coins)} 幣`, sub: `留著我的${giftText(gw)}` }, { v: 'swap', label: `🎁 換他的${giftText(gl)}`, sub: [hintText(gl), `用你的${giftText(gw)}換，不拿錢`].filter(Boolean).join('・') }] }, 30000, 'coins');
+    if (v === 'swap') { took = await stealFrom(w, l, 'PK 戰利品'); sync(); }
+  }
+  if (!took) { const a = transfer(l, w, bet.coins); setStatus(`${w.name} 從 ${l.name} 手上贏走 ${a} 幣！`); await sleep(1800); }
   if (bet.drink) {
     const x2 = G.pkRaise.noDrink;
     const v = await ask({ kind: 'pick', by: 'player', pid: l.pid, title: '🍺 願賭服輸，喝一杯！', options: [{ v: 'drink', label: '🍺 我喝！' }, { v: 'pay', label: `不喝，多付 ${x2} 幣`, sub: '完全沒關係' }] }, 25000, 'pay');
@@ -2309,7 +2315,7 @@ function buildGuide() {
             ${li('💡', '自己的禮物是什麼，<b>只有自己的手機看得到</b>；別人的要<b>猜提示詞</b>')}
             ${li('📈', `每被搶一次<b>漲價 ${Math.round(G.stealRise * 100)}%</b>，越早搶越便宜`)}
             ${li('🛡️', '剛搶到的禮物，到你<b>下次擲骰前</b>不會被搶走')}
-            ${li('⚔️', `錢不夠？靠 <b>PK 格</b>賺，贏一場 ${G.pkStakes.join('／')} 幣`)}
+            ${li('⚔️', `錢不夠？靠 <b>PK 格</b>：贏了拿 ${G.pkStakes.join('／')} 幣，或<b>直接換對方的禮物</b>`)}
             ${li('🏁', '五輪結束時<b>手上那份</b>就是你的，全場一起拆')}</ul></div>
         <div class="card grole"><div class="top bg-sun"><span class="ic">🧧</span><div><div class="n">新鮮的肝/新進</div><div class="g">目標：名次越前面，紅包越大</div></div></div>
           <ul>${li('🏆', `沒有禮物，拿<b>現金紅包</b>，金額看最後名次：<table class="gtbl">${rpRows}</table>`)}
