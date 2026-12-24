@@ -546,7 +546,7 @@
 
 <script src="https://unpkg.com/mqtt@5.10.1/dist/mqtt.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="assets/game-data.js?v=20261224b"></script>
+<script src="assets/game-data.js?v=20261224c"></script>
 <script src="assets/net.js?v=20261224b"></script>
 <script src="assets/broadcast.js?v=20261224b"></script>
 <script>
@@ -1356,7 +1356,7 @@ async function paySteal(p, t, price) {
   return true;
 }
 
-// PK 格：抽 3 張遊戲卡（照 game-data.js 的權重，至少 1 張動身體的），發起的人挑一張
+// PK 格：抽 3 張遊戲卡（照 game-data.js 的 pkGames 權重，至少 1 張動身體的），發起的人挑一張
 function drawPkCards() {
   const pool = Object.entries(G.pkGames).map(([g, w]) => ({ g, w }));
   const pick = (list) => { let r = Math.random() * list.reduce((a, x) => a + x.w, 0); for (const x of list) { r -= x.w; if (r < 0) return x.g; } return list[0].g; };
